@@ -25,11 +25,24 @@ export function Navbar() {
         top: 0,
         zIndex: 50,
         height: 'var(--navbar-height)',
-        backgroundColor: 'rgba(255, 255, 255, 0.86)',
-        backdropFilter: 'blur(14px)',
-        borderBottom: '1px solid var(--border-color)',
       }}
     >
+      {/* Pryzm-style Progressive Masked Blur Backdrop */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: '0 0 -28px 0',
+          pointerEvents: 'none',
+          background: 'linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.35) 55%, transparent 100%)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+          maskImage: 'linear-gradient(to bottom, black 45%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, black 45%, transparent 100%)',
+          zIndex: -1,
+        }}
+      />
+
       <div
         className="container"
         style={{
@@ -46,27 +59,28 @@ export function Navbar() {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '10px',
-            fontWeight: 800,
-            fontSize: '1.08rem',
+            fontFamily: 'var(--font-heading)',
+            fontWeight: 700,
+            fontSize: '1.1rem',
             letterSpacing: '-0.02em',
+            color: 'var(--text-main)',
           }}
         >
           <motion.span
             whileHover={{ rotate: [0, -8, 8, 0], scale: 1.08 }}
             transition={{ duration: 0.35 }}
             style={{
-              width: '34px',
-              height: '34px',
-              borderRadius: '10px',
-              background: 'var(--accent-primary)',
-              color: '#FFFFFF',
+              width: '30px',
+              height: '30px',
+              borderRadius: '8px',
+              background: 'var(--btn-primary-bg)',
+              color: 'var(--btn-primary-text)',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: 'var(--shadow-accent)',
             }}
           >
-            <ShieldCheck size={19} strokeWidth={2.4} aria-hidden="true" />
+            <ShieldCheck size={17} strokeWidth={2.4} aria-hidden="true" />
           </motion.span>
           <span>BriefReady</span>
         </Link>
@@ -90,11 +104,13 @@ export function Navbar() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
-                  padding: '7px 12px',
+                  padding: '6px 12px',
                   borderRadius: 'var(--radius-sm)',
+                  fontFamily: 'var(--font-heading)',
                   fontSize: '0.875rem',
-                  fontWeight: isActive ? 600 : 500,
-                  color: isActive ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  fontWeight: 500,
+                  letterSpacing: '-0.01em',
+                  color: isActive ? '#ffffff' : 'rgba(255, 255, 255, 0.65)',
                   transition: 'color var(--transition-fast)',
                   whiteSpace: 'nowrap',
                 }}
@@ -107,12 +123,13 @@ export function Navbar() {
                       position: 'absolute',
                       inset: 0,
                       borderRadius: 'var(--radius-sm)',
-                      background: 'var(--accent-primary-soft)',
+                      background: 'rgba(255, 255, 255, 0.1)',
+                      border: '1px solid rgba(255, 255, 255, 0.12)',
                       zIndex: -1,
                     }}
                   />
                 )}
-                <Icon size={15} aria-hidden="true" />
+                <Icon size={14} aria-hidden="true" />
                 <span>{item.label}</span>
                 {analysis && item.path === '/analysis' && (
                   <span
@@ -133,7 +150,7 @@ export function Navbar() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="desktop-only">
             <Link to="/workspace" className="btn btn-primary btn-sm">
-              Analyse Request
+              Open Workspace
             </Link>
           </motion.div>
           <button
@@ -179,8 +196,8 @@ export function Navbar() {
                       gap: '8px',
                       padding: '10px 12px',
                       borderRadius: 'var(--radius-sm)',
-                      background: isActive ? 'var(--accent-primary-soft)' : 'transparent',
-                      color: isActive ? 'var(--accent-primary)' : 'var(--text-main)',
+                      background: isActive ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+                      color: isActive ? '#ffffff' : 'var(--text-secondary)',
                       fontWeight: isActive ? 600 : 500,
                       fontSize: '0.92rem',
                     }}

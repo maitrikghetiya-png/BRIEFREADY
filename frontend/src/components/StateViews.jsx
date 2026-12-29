@@ -157,7 +157,7 @@ export function ErrorState({
           >
             {title}
           </h3>
-          <p style={{ fontSize: '0.875rem', color: '#7F1D1D', marginBottom: onRetry || action ? '14px' : 0 }}>
+          <p style={{ fontSize: '0.875rem', color: 'rgba(248, 113, 113, 0.9)', marginBottom: onRetry || action ? '14px' : 0 }}>
             {message || 'Please check that the FastAPI backend is running and try again.'}
           </p>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>

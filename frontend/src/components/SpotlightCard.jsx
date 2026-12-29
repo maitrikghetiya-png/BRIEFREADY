@@ -2,34 +2,26 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 
 /**
- * Interactive card with mouse-tracking radial spotlight glow and spring hover lift.
+ * Pryzm-inspired dark surface card with subtle ambient glow bleed and hover lift.
  */
 export function SpotlightCard({
   children,
   className = 'card',
   style = {},
   delay = 0,
+  glowColor = 'rgba(255, 255, 255, 0.06)',
 }) {
-  const [coords, setCoords] = useState({ x: 0, y: 0, active: false });
-
-  const handleMouseMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    setCoords({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-      active: true,
-    });
-  };
+  const [hovered, setHovered] = useState(false);
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 22 }}
+      initial={{ opacity: 0, y: 18 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.18 }}
-      whileHover={{ y: -5, boxShadow: 'var(--shadow-lg)' }}
-      transition={{ duration: 0.36, delay, ease: [0.22, 1, 0.36, 1] }}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={() => setCoords((c) => ({ ...c, active: false }))}
+      viewport={{ once: true, amount: 0.16 }}
+      whileHover={{ y: -3, borderColor: 'rgba(255, 255, 255, 0.22)' }}
+      transition={{ duration: 0.35, delay, ease: [0.22, 1, 0.36, 1] }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
       className={className}
       style={{
         position: 'relative',
@@ -41,11 +33,12 @@ export function SpotlightCard({
         aria-hidden="true"
         style={{
           position: 'absolute',
-          inset: 0,
+          inset: '-20%',
           pointerEvents: 'none',
-          opacity: coords.active ? 1 : 0,
-          transition: 'opacity 250ms ease',
-          background: `radial-gradient(360px circle at ${coords.x}px ${coords.y}px, rgba(99, 91, 255, 0.1), transparent 70%)`,
+          background: `radial-gradient(circle at 50% 0%, ${glowColor}, transparent 68%)`,
+          filter: 'blur(40px)',
+          opacity: hovered ? 1 : 0.45,
+          transition: 'opacity 300ms ease',
           zIndex: 0,
         }}
       />
