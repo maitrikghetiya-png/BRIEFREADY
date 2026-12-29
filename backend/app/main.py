@@ -1,0 +1,252 @@
+"""FastAPI application entry point for the BriefReady backend."""
+
+from __future__ import annotations
+
+import logging
+import re
+import time
+import uuid
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from app.config import Settings, get_settings
+from app.routers import analyze, reply_resolve
+from app.schemas import HealthResponse
+from app.services.evidence_proof import PROOF_HEADER_NAME
+from app.services.extractor import RequirementExtractor, UnavailableExtractor
+from app.services.rate_limiter import NoOpRateLimiter, RateLimiter
+
+logger = logging.getLogger("briefready.backend")
+
+_SAFE_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def _configure_logging() -> None:
+    if not logger.handlers:
+        handler = logging.StreamHandler()
+        formatter = logging.Formatter(
+            "%(asctime)s %(levelname)s %(name)s %(message)s"
+        )
+        handler.setFormatter(formatter)
+        logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+
+
+class BodySizeLimitMiddleware:
+    """Pure ASGI middleware enforcing a strict maximum request body size."""
+
+    def __init__(self, app: ASGIApp, *, max_bytes: int) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        # Fast-path Content-Length check.
+        headers = dict(scope.get("headers") or ())
+        raw_cl = headers.get(b"content-length")
+        if raw_cl is not None:
+            try:
+                if int(raw_cl.decode("ascii")) > self.max_bytes:
+                    response = JSONResponse(
+                        status_code=413,
+                        content={"detail": "Request body exceeds maximum allowed size."},
+                    )
+                    await response(scope, receive, send)
+                    return
+            except ValueError:
+                response = JSONResponse(
+                    status_code=400,
+                    content={"detail": "Invalid Content-Length header."},
+                )
+                await response(scope, receive, send)
+                return
+
+        # Stream-safe check for chunked transfers or missing/spoofed Content-Length.
+        total_read = 0
+        chunks: list[bytes] = []
+        while True:
+            message: Message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+            body_part = message.get("body", b"")
+            total_read += len(body_part)
+            if total_read > self.max_bytes:
+                response = JSONResponse(
+                    status_code=413,
+                    content={"detail": "Request body exceeds maximum allowed size."},
+                )
+                await response(scope, receive, send)
+                return
+            chunks.append(body_part)
+            if not message.get("more_body", False):
+                break
+
+        full_body = b"".join(chunks)
+        sent = False
+
+        async def replay_receive() -> Message:
+            nonlocal sent
+            if not sent:
+                sent = True
+                return {"type": "http.request", "body": full_body, "more_body": False}
+            return {"type": "http.disconnect"}
+
+        await self.app(scope, replay_receive, send)
+
+
+def create_app(
+    settings: Settings | None = None,
+    extractor: RequirementExtractor | None = None,
+    rate_limiter: RateLimiter | None = None,
+) -> FastAPI:
+    """Create and configure the FastAPI application instance."""
+    _configure_logging()
+    app_settings = settings or get_settings()
+
+    disable_docs = app_settings.is_production
+    app = FastAPI(
+        title=app_settings.app_name,
+        version=app_settings.app_version,
+        description=(
+            "BriefReady backend foundation and Proof Lock quote verification service. "
+            "Core rule: No quote, no Confirmed."
+        ),
+        docs_url=None if disable_docs else "/docs",
+        redoc_url=None if disable_docs else "/redoc",
+        openapi_url=None if disable_docs else "/openapi.json",
+    )
+
+    if app_settings.is_production and (
+        rate_limiter is None or isinstance(rate_limiter, NoOpRateLimiter)
+    ):
+        raise ValueError(
+            "A real RateLimiter must be injected in production environments "
+            "(NoOpRateLimiter is for development and test only)."
+        )
+
+    app.state.settings = app_settings
+    app.state.extractor = extractor if extractor is not None else UnavailableExtractor()
+    app.state.rate_limiter = rate_limiter if rate_limiter is not None else NoOpRateLimiter()
+    if app_settings.app_env == "development" and isinstance(
+        app.state.rate_limiter, NoOpRateLimiter
+    ):
+        logger.warning(
+            "rate_limiter=NoOpRateLimiter active (development/test only; no limits enforced)."
+        )
+
+    app.include_router(analyze.router)
+    app.include_router(reply_resolve.router)
+
+    # Enforce strict request body limit before JSON parsing.
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=app_settings.max_request_body_bytes)
+
+    # Strict allowlist CORS configured from environment (never wildcard or 'null').
+    allowed_origins = app_settings.cors_origin_list
+    if allowed_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=allowed_origins,
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["Content-Type", "Authorization", "X-Request-ID", PROOF_HEADER_NAME],
+            expose_headers=["X-Request-ID", PROOF_HEADER_NAME],
+        )
+
+    @app.middleware("http")
+    async def request_metadata_middleware(request: Request, call_next):
+        """Attach a validated request ID and log metadata only (never log bodies/messages)."""
+        raw_request_id = request.headers.get("X-Request-ID", "")
+        if _SAFE_REQUEST_ID_RE.match(raw_request_id):
+            request_id = raw_request_id
+        else:
+            request_id = uuid.uuid4().hex
+        start = time.perf_counter()
+        response = await call_next(request)
+        duration_ms = round((time.perf_counter() - start) * 1000, 2)
+        response.headers["X-Request-ID"] = request_id
+        logger.info(
+            "request_id=%s method=%s path=%s status=%s duration_ms=%s",
+            request_id,
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration_ms,
+        )
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(
+        request: Request,
+        exc: RequestValidationError,
+    ) -> JSONResponse:
+        """Return safe 422 details without echoing raw client message text."""
+        sanitized_fields: list[str] = []
+        for err in exc.errors():
+            loc = ".".join(str(part) for part in err.get("loc", ()) if part != "body")
+            msg = err.get("msg", "Invalid value")
+            sanitized_fields.append(f"{loc}: {msg}" if loc else msg)
+        detail = "; ".join(sanitized_fields) if sanitized_fields else "Invalid request payload."
+        logger.warning(
+            "validation_error path=%s error_count=%d",
+            request.url.path,
+            len(sanitized_fields),
+        )
+        return JSONResponse(status_code=422, content={"detail": detail})
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(
+        request: Request,
+        exc: StarletteHTTPException,
+    ) -> JSONResponse:
+        """Return safe HTTP error JSON."""
+        detail = exc.detail if isinstance(exc.detail, str) else "Request could not be completed."
+        return JSONResponse(status_code=exc.status_code, content={"detail": detail})
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(
+        request: Request,
+        exc: Exception,
+    ) -> JSONResponse:
+        """Hide internal details and avoid logging untrusted client payloads."""
+        logger.error(
+            "unhandled_error path=%s error_type=%s",
+            request.url.path,
+            type(exc).__name__,
+        )
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "Internal server error."},
+        )
+
+    def _build_health() -> HealthResponse:
+        return HealthResponse(
+            status="ok",
+            service="briefready-backend",
+            version=app_settings.app_version,
+            environment=app_settings.app_env,
+        )
+
+    @app.get("/health", response_model=HealthResponse, tags=["health"])
+    async def health() -> HealthResponse:
+        """Basic liveness endpoint."""
+        return _build_health()
+
+    @app.get("/api/health", response_model=HealthResponse, tags=["health"])
+    async def api_health() -> HealthResponse:
+        """API-prefixed liveness endpoint."""
+        return _build_health()
+
+    return app
+
+
+app = create_app()

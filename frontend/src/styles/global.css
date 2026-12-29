@@ -8,7 +8,6 @@ html {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color-scheme: dark;
 }
 
 body {
@@ -20,13 +19,7 @@ body {
   min-height: 100vh;
 }
 
-h1, h2, h3, h4 {
-  margin: 0;
-  font-family: var(--font-heading);
-  letter-spacing: -0.02em;
-}
-
-p {
+h1, h2, h3, h4, p {
   margin: 0;
 }
 
@@ -47,7 +40,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.45);
+  outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
 
@@ -61,7 +54,7 @@ button {
 
 .page-shell {
   padding-top: 32px;
-  padding-bottom: 72px;
+  padding-bottom: 64px;
 }
 
 /* Surface Cards */
@@ -77,21 +70,21 @@ button {
 }
 
 .card-interactive:hover {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
   box-shadow: var(--shadow-md);
   border-color: var(--border-strong);
 }
 
-/* Pryzm-style Buttons */
+/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   padding: 10px 18px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   transition: transform var(--transition-fast), background-color var(--transition-fast),
     box-shadow var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
@@ -99,32 +92,34 @@ button {
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
+  transform: scale(0.98);
 }
 
 .btn:disabled {
-  opacity: 0.45;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
 .btn-primary {
-  background: var(--btn-primary-bg);
-  color: var(--btn-primary-text);
+  background: var(--accent-primary);
+  color: #FFFFFF;
+  box-shadow: var(--shadow-xs);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--btn-primary-hover);
+  background: var(--accent-primary-hover);
   box-shadow: var(--shadow-accent);
 }
 
 .btn-secondary {
-  background: var(--bg-subtle);
+  background: var(--bg-surface);
   color: var(--text-main);
   border-color: var(--border-color);
+  box-shadow: var(--shadow-xs);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #303030;
+  background: var(--bg-subtle);
   border-color: var(--border-strong);
 }
 
@@ -134,25 +129,26 @@ button {
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-subtle);
   color: var(--text-main);
 }
 
 .btn-sm {
   font-size: 0.8125rem;
   padding: 7px 12px;
+  border-radius: var(--radius-sm);
 }
 
 .btn-lg {
-  font-size: 0.95rem;
-  padding: 12px 22px;
+  font-size: 1rem;
+  padding: 13px 24px;
 }
 
 /* Form Elements */
 .textarea,
 .input {
   width: 100%;
-  background: #0c0c0c;
+  background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   padding: 12px 14px;
@@ -161,16 +157,11 @@ button {
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-.textarea::placeholder,
-.input::placeholder {
-  color: var(--text-muted);
-}
-
 .textarea:focus,
 .input:focus {
   outline: none;
-  border-color: rgba(255, 255, 255, 0.35);
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-primary-soft);
 }
 
 .textarea {
@@ -180,53 +171,35 @@ button {
 
 /* Quote Highlight Animation */
 .quote-highlight-mark {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(99, 91, 255, 0.16);
   color: var(--text-main);
-  border-bottom: 2px solid #fafafa;
+  border-bottom: 2px solid var(--accent-primary);
   border-radius: 4px;
-  padding: 1px 4px;
+  padding: 1px 3px;
+  transition: background-color var(--transition-base);
   animation: quotePulse 1.4s var(--ease-out);
 }
 
 .quote-highlight-mark--confirmed {
-  background: rgba(74, 222, 128, 0.18);
+  background: rgba(21, 128, 61, 0.14);
   border-bottom-color: var(--status-confirmed);
 }
 
 .quote-highlight-mark--unclear {
-  background: rgba(251, 191, 36, 0.18);
+  background: rgba(180, 83, 9, 0.15);
   border-bottom-color: var(--status-unclear);
 }
 
 @keyframes quotePulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.45);
+    box-shadow: 0 0 0 0 rgba(99, 91, 255, 0.45);
   }
   70% {
-    box-shadow: 0 0 0 8px rgba(255, 255, 255, 0);
+    box-shadow: 0 0 0 8px rgba(99, 91, 255, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+    box-shadow: 0 0 0 0 rgba(99, 91, 255, 0);
   }
-}
-
-/* Pryzm Flow Graph Animated Edge */
-@keyframes flow-edge-dash {
-  to {
-    stroke-dashoffset: -20;
-  }
-}
-
-.flow-edge-animated {
-  stroke-dasharray: 12 8;
-  animation: flow-edge-dash 0.7s linear infinite;
-}
-
-/* Dotted Flow Canvas Pattern */
-.flow-dot-bg {
-  background-color: #0b0b0b;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
-  background-size: 20px 20px;
 }
 
 @keyframes shimmer {
@@ -241,7 +214,7 @@ button {
 .skeleton-line {
   height: 14px;
   border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, #1b1b1b 25%, #2a2a2a 50%, #1b1b1b 75%);
+  background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
   background-size: 800px 100%;
   animation: shimmer 1.5s infinite linear;
 }

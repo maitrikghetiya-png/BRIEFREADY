@@ -52,30 +52,12 @@ export function Workspace() {
   };
 
   return (
-    <div className="page-shell" style={{ position: 'relative', overflow: 'hidden' }}>
-      {/* Ambient Animated Background Orb */}
-      <motion.div
-        aria-hidden="true"
-        animate={{ x: [0, 24, -18, 0], y: [0, -16, 14, 0], scale: [1, 1.08, 0.96, 1] }}
-        transition={{ repeat: Infinity, duration: 13, ease: 'easeInOut' }}
-        style={{
-          position: 'absolute',
-          top: '-60px',
-          right: '8%',
-          width: '320px',
-          height: '320px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(99,91,255,0.11) 0%, rgba(99,91,255,0) 70%)',
-          pointerEvents: 'none',
-          zIndex: 0,
-        }}
-      />
-
-      <div className="container" style={{ maxWidth: '880px', position: 'relative', zIndex: 1 }}>
+    <div className="page-shell">
+      <div className="container" style={{ maxWidth: '880px' }}>
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.3 }}
           style={{ marginBottom: '22px' }}
         >
           <h1 style={{ fontSize: '1.85rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
@@ -85,39 +67,6 @@ export function Workspace() {
             Paste the client&apos;s raw message below. BriefReady will extract candidate
             requirements and run backend Proof Lock verification.
           </p>
-
-          {/* Animated 3-stage pipeline strip */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              flexWrap: 'wrap',
-              marginTop: '14px',
-            }}
-          >
-            {['1. Paste Message', '2. AI Candidate Extraction', '3. Backend Proof Lock'].map(
-              (stage, i) => (
-                <motion.span
-                  key={stage}
-                  initial={{ opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.1 + i * 0.08 }}
-                  style={{
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    padding: '4px 10px',
-                    borderRadius: 'var(--radius-pill)',
-                    background: i === 0 ? 'var(--accent-primary-soft)' : 'var(--bg-surface)',
-                    color: i === 0 ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                    border: `1px solid ${i === 0 ? 'var(--accent-primary-border)' : 'var(--border-color)'}`,
-                  }}
-                >
-                  {stage}
-                </motion.span>
-              )
-            )}
-          </div>
         </motion.div>
 
         <motion.form

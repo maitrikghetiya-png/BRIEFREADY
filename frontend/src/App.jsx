@@ -2,7 +2,6 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { BriefProvider } from './context/BriefContext';
 import { Navbar } from './components/Navbar';
-import { ScrollProgress } from './components/ScrollProgress';
 import { Landing } from './pages/Landing';
 import { Workspace } from './pages/Workspace';
 import { Analysis } from './pages/Analysis';
@@ -41,7 +40,6 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <BriefProvider>
         <BrowserRouter>
-          <ScrollProgress />
           <Navbar />
           <AnimatedRoutes />
         </BrowserRouter>
