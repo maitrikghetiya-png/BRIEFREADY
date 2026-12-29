@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -12,15 +13,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import { StatusBadge } from '../components/StatusBadge';
+import { SpotlightCard } from '../components/SpotlightCard';
 
-const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
-  visible: (i = 0) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.45, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] },
-  }),
-};
+const HEADLINE_WORDS = ['Stop', 'Guessing.', 'Start', 'Building', "What's"];
 
 const FEATURES = [
   {
@@ -61,47 +56,64 @@ const STEPS = [
   },
 ];
 
+const MARQUEE_ITEMS = [
+  'No quote, no Confirmed.',
+  'Backend Proof Lock',
+  'Cost · Timeline · Scope Ranked',
+  'Reply-to-Resolve Contradiction Check',
+  'Added by you Attribution',
+  'Evidence-Backed Briefs',
+];
+
 export function Landing() {
   const navigate = useNavigate();
+  const [activePreviewIdx, setActivePreviewIdx] = useState(0);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setActivePreviewIdx((prev) => (prev + 1) % 3);
+    }, 2400);
+    return () => clearInterval(interval);
+  }, []);
 
   return (
     <div className="page-shell" style={{ position: 'relative', overflow: 'hidden' }}>
       {/* Ambient Floating Background Orbs */}
       <motion.div
         aria-hidden="true"
-        animate={{ x: [0, 30, -15, 0], y: [0, -20, 15, 0], scale: [1, 1.08, 0.96, 1] }}
+        animate={{ x: [0, 36, -20, 0], y: [0, -24, 18, 0], scale: [1, 1.1, 0.95, 1] }}
         transition={{ repeat: Infinity, duration: 14, ease: 'easeInOut' }}
         style={{
           position: 'absolute',
-          top: '-80px',
+          top: '-90px',
           right: '6%',
-          width: '340px',
-          height: '340px',
+          width: '380px',
+          height: '380px',
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(99,91,255,0.12) 0%, rgba(99,91,255,0) 70%)',
+          background: 'radial-gradient(circle, rgba(99,91,255,0.14) 0%, rgba(99,91,255,0) 70%)',
           pointerEvents: 'none',
           zIndex: 0,
         }}
       />
       <motion.div
         aria-hidden="true"
-        animate={{ x: [0, -25, 20, 0], y: [0, 25, -10, 0] }}
+        animate={{ x: [0, -28, 22, 0], y: [0, 28, -12, 0] }}
         transition={{ repeat: Infinity, duration: 18, ease: 'easeInOut' }}
         style={{
           position: 'absolute',
-          top: '180px',
-          left: '-60px',
-          width: '280px',
-          height: '280px',
+          top: '200px',
+          left: '-70px',
+          width: '320px',
+          height: '320px',
           borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(21,128,61,0.08) 0%, rgba(21,128,61,0) 70%)',
+          background: 'radial-gradient(circle, rgba(21,128,61,0.09) 0%, rgba(21,128,61,0) 70%)',
           pointerEvents: 'none',
           zIndex: 0,
         }}
       />
 
       {/* Hero Section */}
-      <section className="container" style={{ position: 'relative', zIndex: 1, paddingTop: '28px', paddingBottom: '56px' }}>
+      <section className="container" style={{ position: 'relative', zIndex: 1, paddingTop: '28px', paddingBottom: '44px' }}>
         <div
           className="split-layout"
           style={{
@@ -113,16 +125,15 @@ export function Landing() {
         >
           <div>
             <motion.div
-              variants={fadeUp}
-              initial="hidden"
-              animate="visible"
-              custom={0}
-              whileHover={{ scale: 1.03 }}
+              initial={{ opacity: 0, y: 12, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.35 }}
+              whileHover={{ scale: 1.04 }}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '8px',
-                padding: '6px 12px',
+                padding: '6px 13px',
                 borderRadius: 'var(--radius-pill)',
                 background: 'var(--accent-primary-soft)',
                 color: 'var(--accent-primary)',
@@ -135,27 +146,47 @@ export function Landing() {
               <span>No quote, no Confirmed.</span>
             </motion.div>
 
-            <motion.h1
-              variants={fadeUp}
-              initial="hidden"
-              animate="visible"
-              custom={1}
+            {/* Kinetic Word-by-Word Hero Headline */}
+            <h1
               style={{
-                fontSize: 'clamp(2rem, 4vw, 3.1rem)',
+                fontSize: 'clamp(2.05rem, 4.1vw, 3.2rem)',
                 fontWeight: 800,
                 lineHeight: 1.12,
                 letterSpacing: '-0.03em',
                 marginBottom: '18px',
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '0 10px',
               }}
             >
-              Stop Guessing. Start Building What&apos;s Actually Requested.
-            </motion.h1>
+              {HEADLINE_WORDS.map((word, idx) => (
+                <motion.span
+                  key={word}
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.38, delay: 0.06 + idx * 0.055, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  {word}
+                </motion.span>
+              ))}
+              <motion.span
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.42, delay: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                style={{
+                  background: 'linear-gradient(120deg, var(--accent-primary), #8B5CF6)',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                }}
+              >
+                Actually Requested.
+              </motion.span>
+            </h1>
 
             <motion.p
-              variants={fadeUp}
-              initial="hidden"
-              animate="visible"
-              custom={2}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.42, delay: 0.42 }}
               style={{
                 fontSize: '1.08rem',
                 color: 'var(--text-secondary)',
@@ -169,10 +200,9 @@ export function Landing() {
             </motion.p>
 
             <motion.div
-              variants={fadeUp}
-              initial="hidden"
-              animate="visible"
-              custom={3}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.42, delay: 0.5 }}
               className="hero-actions"
               style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}
             >
@@ -199,14 +229,14 @@ export function Landing() {
             </motion.div>
           </div>
 
-          {/* Animated Visual Preview Card */}
+          {/* Interactive Floating Proof Lock Preview Card */}
           <motion.div
             initial={{ opacity: 0, y: 24, scale: 0.96 }}
-            animate={{ opacity: 1, y: [0, -6, 0], scale: 1 }}
+            animate={{ opacity: 1, y: [0, -7, 0], scale: 1 }}
             transition={{
-              opacity: { duration: 0.5, delay: 0.18 },
-              scale: { duration: 0.5, delay: 0.18 },
-              y: { repeat: Infinity, duration: 5, ease: 'easeInOut', delay: 0.7 },
+              opacity: { duration: 0.5, delay: 0.2 },
+              scale: { duration: 0.5, delay: 0.2 },
+              y: { repeat: Infinity, duration: 5.5, ease: 'easeInOut', delay: 0.7 },
             }}
             className="card"
             style={{
@@ -217,16 +247,16 @@ export function Landing() {
               overflow: 'hidden',
             }}
           >
-            {/* Subtle Proof Lock scan shimmer */}
+            {/* Proof Lock scan shimmer */}
             <motion.div
               aria-hidden="true"
               animate={{ x: ['-100%', '220%'] }}
-              transition={{ repeat: Infinity, duration: 3.5, ease: 'easeInOut', repeatDelay: 1.5 }}
+              transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut', repeatDelay: 1.2 }}
               style={{
                 position: 'absolute',
                 top: 0,
                 left: 0,
-                width: '40%',
+                width: '42%',
                 height: '2px',
                 background: 'linear-gradient(90deg, transparent, var(--accent-primary), transparent)',
               }}
@@ -246,8 +276,8 @@ export function Landing() {
                 PROOF LOCK PREVIEW
               </span>
               <motion.span
-                animate={{ opacity: [0.8, 1, 0.8] }}
-                transition={{ repeat: Infinity, duration: 2.2 }}
+                animate={{ opacity: [0.75, 1, 0.75] }}
+                transition={{ repeat: Infinity, duration: 2 }}
                 style={{
                   fontSize: '0.75rem',
                   fontWeight: 600,
@@ -263,116 +293,166 @@ export function Landing() {
             </div>
 
             <div style={{ display: 'grid', gap: '12px' }}>
-              <motion.div
-                initial={{ opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.3 }}
-                whileHover={{ x: 4, borderColor: 'var(--status-confirmed-border)' }}
-                style={{
-                  padding: '12px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-page)',
-                  border: '1px solid var(--border-color)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <strong style={{ fontSize: '0.9rem' }}>Stripe class booking</strong>
-                  <StatusBadge status="confirmed" quoteVerified={true} size="sm" />
-                </div>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
-                  &ldquo;book classes online and pay with Stripe&rdquo;
-                </p>
-              </motion.div>
-
-              <motion.div
-                initial={{ opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.42 }}
-                whileHover={{ x: 4, borderColor: 'var(--status-unclear-border)' }}
-                style={{
-                  padding: '12px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-page)',
-                  border: '1px solid var(--border-color)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <strong style={{ fontSize: '0.9rem' }}>Launch deadline</strong>
-                  <StatusBadge status="unclear" quoteVerified={false} size="sm" />
-                </div>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <AlertTriangle size={13} style={{ color: 'var(--status-unclear)' }} aria-hidden="true" />
-                  &ldquo;before next month&apos;s launch event&rdquo; — exact date missing
-                </p>
-              </motion.div>
-
-              <motion.div
-                initial={{ opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.54 }}
-                whileHover={{ x: 4, borderColor: 'var(--status-missing-border)' }}
-                style={{
-                  padding: '12px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-page)',
-                  border: '1px solid var(--border-color)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <strong style={{ fontSize: '0.9rem' }}>Hosting &amp; maintenance</strong>
-                  <StatusBadge status="missing" quoteVerified={false} size="sm" />
-                </div>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <XCircle size={13} style={{ color: 'var(--status-missing)' }} aria-hidden="true" />
-                  No owner or budget specified
-                </p>
-              </motion.div>
+              {[
+                {
+                  title: 'Stripe class booking',
+                  status: 'confirmed',
+                  verified: true,
+                  text: '“book classes online and pay with Stripe”',
+                },
+                {
+                  title: 'Launch deadline',
+                  status: 'unclear',
+                  verified: false,
+                  icon: AlertTriangle,
+                  iconColor: 'var(--status-unclear)',
+                  text: '“before next month\'s launch event” — exact date missing',
+                },
+                {
+                  title: 'Hosting & maintenance',
+                  status: 'missing',
+                  verified: false,
+                  icon: XCircle,
+                  iconColor: 'var(--status-missing)',
+                  text: 'No owner or budget specified',
+                },
+              ].map((item, idx) => {
+                const isFocused = activePreviewIdx === idx;
+                const Icon = item.icon;
+                return (
+                  <motion.div
+                    key={item.title}
+                    animate={{
+                      scale: isFocused ? 1.02 : 1,
+                      borderColor: isFocused ? 'var(--accent-primary-border)' : 'var(--border-color)',
+                    }}
+                    whileHover={{ x: 4 }}
+                    transition={{ duration: 0.25 }}
+                    onMouseEnter={() => setActivePreviewIdx(idx)}
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 'var(--radius-md)',
+                      background: isFocused ? 'var(--bg-surface)' : 'var(--bg-page)',
+                      border: '1px solid var(--border-color)',
+                      boxShadow: isFocused ? 'var(--shadow-sm)' : 'none',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <strong style={{ fontSize: '0.9rem' }}>{item.title}</strong>
+                      <StatusBadge status={item.status} quoteVerified={item.verified} size="sm" />
+                    </div>
+                    <p
+                      style={{
+                        fontSize: '0.8125rem',
+                        color: 'var(--text-secondary)',
+                        marginTop: '6px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      {Icon && <Icon size={13} style={{ color: item.iconColor }} aria-hidden="true" />}
+                      {item.text}
+                    </p>
+                  </motion.div>
+                );
+              })}
             </div>
           </motion.div>
         </div>
       </section>
 
-      {/* Problem & Solution */}
-      <section className="container" style={{ position: 'relative', zIndex: 1, paddingBottom: '56px' }}>
+      {/* Kinetic Marquee Ticker */}
+      <div
+        aria-hidden="true"
+        style={{
+          borderTop: '1px solid var(--border-color)',
+          borderBottom: '1px solid var(--border-color)',
+          background: 'var(--bg-surface)',
+          padding: '12px 0',
+          marginBottom: '48px',
+          overflow: 'hidden',
+          position: 'relative',
+          zIndex: 1,
+        }}
+      >
         <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="card grid-2"
+          animate={{ x: ['0%', '-50%'] }}
+          transition={{ repeat: Infinity, duration: 24, ease: 'linear' }}
           style={{
-            padding: '28px',
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '24px',
+            display: 'flex',
+            gap: '36px',
+            whiteSpace: 'nowrap',
+            width: 'max-content',
           }}
         >
-          <div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--status-missing)', letterSpacing: '0.04em' }}>
-              THE PROBLEM
+          {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
+            <span
+              key={`${item}-${idx}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '10px',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <span
+                style={{
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '50%',
+                  background: 'var(--accent-primary)',
+                }}
+              />
+              {item}
             </span>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginTop: '6px', marginBottom: '8px' }}>
-              Vague client messages hide scope traps
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9375rem' }}>
-              Freelancers and small agencies often assume what &ldquo;modern website&rdquo; or
-              &ldquo;quickly&rdquo; means—leading to unpaid revisions, missed deadlines, and
-              contradictions mid-build.
-            </p>
-          </div>
-          <div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--status-confirmed)', letterSpacing: '0.04em' }}>
-              THE SOLUTION
-            </span>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginTop: '6px', marginBottom: '8px' }}>
-              Evidence-locked briefs before you commit
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9375rem' }}>
-              BriefReady separates verified client facts from assumptions. Anything without a
-              backend-verified quote is flagged Unclear or Missing so you ask the right questions early.
-            </p>
-          </div>
+          ))}
         </motion.div>
+      </div>
+
+      {/* Problem & Solution */}
+      <section className="container" style={{ position: 'relative', zIndex: 1, paddingBottom: '56px' }}>
+        <SpotlightCard
+          className="card"
+          style={{ padding: '28px' }}
+        >
+          <div
+            className="grid-2"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '24px',
+            }}
+          >
+            <div>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--status-missing)', letterSpacing: '0.04em' }}>
+                THE PROBLEM
+              </span>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginTop: '6px', marginBottom: '8px' }}>
+                Vague client messages hide scope traps
+              </h2>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9375rem' }}>
+                Freelancers and small agencies often assume what &ldquo;modern website&rdquo; or
+                &ldquo;quickly&rdquo; means—leading to unpaid revisions, missed deadlines, and
+                contradictions mid-build.
+              </p>
+            </div>
+            <div>
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--status-confirmed)', letterSpacing: '0.04em' }}>
+                THE SOLUTION
+              </span>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginTop: '6px', marginBottom: '8px' }}>
+                Evidence-locked briefs before you commit
+              </h2>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9375rem' }}>
+                BriefReady separates verified client facts from assumptions. Anything without a
+                backend-verified quote is flagged Unclear or Missing so you ask the right questions early.
+              </p>
+            </div>
+          </div>
+        </SpotlightCard>
       </section>
 
       {/* Core Features */}
@@ -398,14 +478,9 @@ export function Landing() {
           {FEATURES.map((feature, idx) => {
             const Icon = feature.icon;
             return (
-              <motion.div
+              <SpotlightCard
                 key={feature.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                whileHover={{ y: -5, boxShadow: 'var(--shadow-lg)' }}
-                transition={{ duration: 0.32, delay: idx * 0.08 }}
-                className="card"
+                delay={idx * 0.08}
                 style={{ padding: '24px' }}
               >
                 <motion.div
@@ -431,7 +506,7 @@ export function Landing() {
                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.9125rem' }}>
                   {feature.description}
                 </p>
-              </motion.div>
+              </SpotlightCard>
             );
           })}
         </div>
@@ -448,18 +523,14 @@ export function Landing() {
             style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}
           >
             {STEPS.map((step, idx) => (
-              <motion.div
+              <SpotlightCard
                 key={step.num}
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                whileHover={{ y: -3, borderColor: 'var(--accent-primary-border)' }}
-                transition={{ duration: 0.3, delay: idx * 0.1 }}
+                delay={idx * 0.1}
                 style={{
                   padding: '18px',
                   borderRadius: 'var(--radius-md)',
                   background: 'var(--bg-page)',
-                  border: '1px solid var(--border-color)',
+                  boxShadow: 'none',
                 }}
               >
                 <span
@@ -478,7 +549,7 @@ export function Landing() {
                 <p style={{ fontSize: '0.8875rem', color: 'var(--text-secondary)' }}>
                   {step.description}
                 </p>
-              </motion.div>
+              </SpotlightCard>
             ))}
           </div>
         </div>

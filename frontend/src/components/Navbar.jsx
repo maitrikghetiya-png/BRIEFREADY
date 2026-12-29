@@ -6,10 +6,10 @@ import { useBrief } from '../context/BriefContext';
 
 const NAV_ITEMS = [
   { path: '/workspace', label: 'Workspace', icon: Sparkles },
-  { path: '/analysis', label: 'Analysis', icon: LayoutDashboard, requiresAnalysis: true },
-  { path: '/brief', label: 'Brief', icon: FileText, requiresAnalysis: true },
-  { path: '/reply-resolve', label: 'Reply-to-Resolve', icon: MessageSquarePlus, requiresAnalysis: true },
-  { path: '/export', label: 'Export', icon: Download, requiresAnalysis: true },
+  { path: '/analysis', label: 'Analysis', icon: LayoutDashboard },
+  { path: '/brief', label: 'Brief', icon: FileText },
+  { path: '/reply-resolve', label: 'Reply-to-Resolve', icon: MessageSquarePlus },
+  { path: '/export', label: 'Export', icon: Download },
 ];
 
 export function Navbar() {
@@ -26,7 +26,7 @@ export function Navbar() {
         zIndex: 50,
         height: 'var(--navbar-height)',
         backgroundColor: 'rgba(255, 255, 255, 0.86)',
-        backdropFilter: 'blur(12px)',
+        backdropFilter: 'blur(14px)',
         borderBottom: '1px solid var(--border-color)',
       }}
     >
@@ -71,7 +71,7 @@ export function Navbar() {
           <span>BriefReady</span>
         </Link>
 
-        {/* Desktop Navigation */}
+        {/* Desktop Navigation — all links always clickable */}
         <nav
           aria-label="Main navigation"
           className="desktop-only"
@@ -79,33 +79,7 @@ export function Navbar() {
         >
           {NAV_ITEMS.map((item) => {
             const isActive = location.pathname === item.path;
-            const disabled = item.requiresAnalysis && !analysis;
             const Icon = item.icon;
-
-            if (disabled) {
-              return (
-                <span
-                  key={item.path}
-                  aria-disabled="true"
-                  title="Analyse a client message first"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '7px 12px',
-                    borderRadius: 'var(--radius-sm)',
-                    fontSize: '0.875rem',
-                    fontWeight: 500,
-                    color: 'var(--text-muted)',
-                    cursor: 'not-allowed',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <Icon size={15} aria-hidden="true" />
-                  {item.label}
-                </span>
-              );
-            }
 
             return (
               <Link
@@ -139,16 +113,29 @@ export function Navbar() {
                   />
                 )}
                 <Icon size={15} aria-hidden="true" />
-                {item.label}
+                <span>{item.label}</span>
+                {analysis && item.path === '/analysis' && (
+                  <span
+                    title="Analysis active"
+                    style={{
+                      width: '6px',
+                      height: '6px',
+                      borderRadius: '50%',
+                      background: 'var(--status-confirmed)',
+                    }}
+                  />
+                )}
               </Link>
             );
           })}
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Link to="/workspace" className="btn btn-primary btn-sm desktop-only">
-            Analyse Request
-          </Link>
+          <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="desktop-only">
+            <Link to="/workspace" className="btn btn-primary btn-sm">
+              Analyse Request
+            </Link>
+          </motion.div>
           <button
             type="button"
             className="btn btn-ghost btn-sm mobile-only"
@@ -179,27 +166,8 @@ export function Navbar() {
           >
             <div style={{ display: 'grid', gap: '6px' }}>
               {NAV_ITEMS.map((item) => {
-                const disabled = item.requiresAnalysis && !analysis;
                 const isActive = location.pathname === item.path;
                 const Icon = item.icon;
-                if (disabled) {
-                  return (
-                    <span
-                      key={item.path}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '10px 12px',
-                        color: 'var(--text-muted)',
-                        fontSize: '0.92rem',
-                      }}
-                    >
-                      <Icon size={16} aria-hidden="true" />
-                      {item.label}
-                    </span>
-                  );
-                }
                 return (
                   <Link
                     key={item.path}
