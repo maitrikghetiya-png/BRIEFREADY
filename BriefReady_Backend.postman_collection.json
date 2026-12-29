@@ -1,0 +1,805 @@
+{
+  "info": {
+    "name": "BriefReady — Backend API Tests",
+    "description": "Postman v2.1 test collection for the BriefReady FastAPI backend (Member 2 — Pratyush). Covers health checks, input validation on POST /api/analyze, HMAC-SHA256 X-BriefReady-Proof capture and verification, tampered/expired evidence rejection, and reply resolution contract checks.\n\nImportant: By default the backend uses UnavailableExtractor and returns HTTP 503 for POST /api/analyze and POST /api/reply-resolve (after proof verification passes). Full 200 OK extraction and reply-resolution flows require Member 3's Gemini RequirementExtractor to be wired into the backend.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. GET /health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('X-Request-ID header is present', function () {",
+              "    pm.response.to.have.header('X-Request-ID');",
+              "    pm.expect(pm.response.headers.get('X-Request-ID')).to.be.a('string').and.not.empty;",
+              "});",
+              "",
+              "pm.test('HealthResponse JSON schema is valid', function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.all.keys('status', 'service', 'version', 'environment');",
+              "    pm.expect(body.status).to.eql('ok');",
+              "    pm.expect(body.service).to.eql('briefready-backend');",
+              "    pm.expect(body.version).to.be.a('string').and.not.empty;",
+              "    pm.expect(body.environment).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": "Basic liveness probe matching HealthResponse schema in backend/app/schemas.py. Does not require Gemini extractor."
+      },
+      "response": []
+    },
+    {
+      "name": "2. GET /api/health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('X-Request-ID header is present', function () {",
+              "    pm.response.to.have.header('X-Request-ID');",
+              "    pm.expect(pm.response.headers.get('X-Request-ID')).to.be.a('string').and.not.empty;",
+              "});",
+              "",
+              "pm.test('API HealthResponse JSON schema is valid', function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.all.keys('status', 'service', 'version', 'environment');",
+              "    pm.expect(body.status).to.eql('ok');",
+              "    pm.expect(body.service).to.eql('briefready-backend');",
+              "    pm.expect(body.version).to.be.a('string').and.not.empty;",
+              "    pm.expect(body.environment).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/health",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "health"
+          ]
+        },
+        "description": "API-prefixed liveness probe matching HealthResponse schema in backend/app/schemas.py. Does not require Gemini extractor."
+      },
+      "response": []
+    },
+    {
+      "name": "3. POST /api/analyze — valid request",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 (extractor active) or 503 (extractor unavailable)', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 503]);",
+              "});",
+              "",
+              "pm.test('X-Request-ID header is present', function () {",
+              "    pm.response.to.have.header('X-Request-ID');",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "",
+              "if (pm.response.code === 200) {",
+              "    const allowedStatuses = ['confirmed', 'unclear', 'missing', 'added_by_you'];",
+              "    const allowedImpacts = ['cost', 'timeline', 'scope'];",
+              "    const allowedSources = ['original_message', 'reply_message', 'added_by_you', null];",
+              "",
+              "    pm.test('AnalyzeResponse JSON schema is valid', function () {",
+              "        pm.expect(body).to.have.all.keys('analysis_id', 'requirements');",
+              "        pm.expect(body.analysis_id).to.be.a('string').and.not.empty;",
+              "        pm.expect(body.requirements).to.be.an('array');",
+              "",
+              "        body.requirements.forEach(function (req) {",
+              "            pm.expect(req).to.include.all.keys(",
+              "                'id', 'name', 'status', 'quote', 'quote_verified', 'question', 'impact'",
+              "            );",
+              "            pm.expect(req.id).to.be.a('string').and.not.empty;",
+              "            pm.expect(req.name).to.be.a('string').and.not.empty;",
+              "            pm.expect(allowedStatuses).to.include(req.status);",
+              "            pm.expect(req.quote).to.be.a('string');",
+              "            pm.expect(req.quote_verified).to.be.a('boolean');",
+              "            pm.expect(req.question).to.be.a('string');",
+              "            pm.expect(req.impact).to.be.an('array');",
+              "            req.impact.forEach(function (tag) {",
+              "                pm.expect(allowedImpacts).to.include(tag);",
+              "            });",
+              "            if (req.source !== undefined) {",
+              "                pm.expect(allowedSources).to.include(req.source);",
+              "                if (req.source !== null) {",
+              "                    pm.expect(req.source).to.eql('original_message');",
+              "                }",
+              "            }",
+              "        });",
+              "    });",
+              "",
+              "    const proofToken = pm.response.headers.get('X-BriefReady-Proof');",
+              "",
+              "    pm.test('X-BriefReady-Proof header is present and properly formatted', function () {",
+              "        pm.expect(proofToken, 'X-BriefReady-Proof header must be returned on 200').to.be.a('string').and.not.empty;",
+              "        const parts = proofToken.split('.');",
+              "        pm.expect(parts.length).to.eql(2);",
+              "        pm.expect(parts[0]).to.not.be.empty;",
+              "        pm.expect(parts[1]).to.not.be.empty;",
+              "    });",
+              "",
+              "    pm.test('Captured proof_token, analysis_id, original_message, and requirements_snapshot', function () {",
+              "        const sentPayload = JSON.parse(pm.request.body.raw);",
+              "        pm.environment.set('proof_token', proofToken);",
+              "        pm.environment.set('analysis_id', body.analysis_id);",
+              "        pm.environment.set('original_message', sentPayload.message);",
+              "        pm.environment.set('requirements_snapshot', JSON.stringify(body.requirements));",
+              "",
+              "        pm.expect(pm.environment.get('proof_token')).to.eql(proofToken);",
+              "        pm.expect(pm.environment.get('analysis_id')).to.eql(body.analysis_id);",
+              "        pm.expect(pm.environment.get('original_message')).to.eql(sentPayload.message);",
+              "        pm.expect(pm.environment.get('requirements_snapshot')).to.eql(JSON.stringify(body.requirements));",
+              "    });",
+              "} else if (pm.response.code === 503) {",
+              "    pm.test('Unavailable extractor returns safe ErrorResponse JSON', function () {",
+              "        pm.expect(body).to.have.all.keys('detail');",
+              "        pm.expect(body.detail).to.be.oneOf([",
+              "            'Extraction service is unavailable.',",
+              "            'Extraction service timed out.'",
+              "        ]);",
+              "    });",
+              "    console.warn('POST /api/analyze returned 503 (expected while UnavailableExtractor is active). Configure the real Gemini RequirementExtractor to get 200 OK and capture X-BriefReady-Proof.');",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"Hey! We need a modern website for our fitness studio, PulseLab, built pretty quickly — ideally before next month's launch event.\\n\\nWe definitely want a homepage, a class schedule page, and a way for members to book classes online and pay with Stripe. Mobile responsiveness is super important.\\n\\nNot sure yet about hosting or ongoing maintenance, and let's keep the budget reasonable.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/analyze",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "analyze"
+          ]
+        },
+        "description": "Valid AnalyzeRequest payload ({ message }). Requires the real Gemini RequirementExtractor for HTTP 200 OK and X-BriefReady-Proof capture; returns HTTP 503 with UnavailableExtractor. On 200, automatically saves proof_token, analysis_id, original_message, and requirements_snapshot into the active environment."
+      },
+      "response": []
+    },
+    {
+      "name": "4. POST /api/analyze — missing message",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 422 Unprocessable Entity', function () {",
+              "    pm.response.to.have.status(422);",
+              "});",
+              "",
+              "pm.test('ErrorResponse JSON reports missing message field', function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.all.keys('detail');",
+              "    pm.expect(body.detail).to.be.a('string').and.not.empty;",
+              "    pm.expect(body.detail.toLowerCase()).to.include('message');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/analyze",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "analyze"
+          ]
+        },
+        "description": "Tests Pydantic validation for missing required `message` field on AnalyzeRequest. Does not require Gemini extractor."
+      },
+      "response": []
+    },
+    {
+      "name": "5. POST /api/analyze — oversized message",
+      "event": [
+        {
+          "listen": "pre-request",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Exceeds AnalyzeRequest / Settings max_message_chars limit (12,000 chars).",
+              "pm.variables.set('oversized_message', 'a'.repeat(12001));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 422 Unprocessable Entity', function () {",
+              "    pm.response.to.have.status(422);",
+              "});",
+              "",
+              "pm.test('ErrorResponse JSON safely rejects oversized message without echoing content', function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.all.keys('detail');",
+              "    pm.expect(body.detail).to.be.a('string').and.not.empty;",
+              "    pm.expect(body.detail.length).to.be.below(500);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message\": \"{{oversized_message}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/analyze",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "analyze"
+          ]
+        },
+        "description": "Sends a 12,001-character message exceeding the 12,000-character limit in AnalyzeRequest (note: HTTP bodies over 262,144 bytes return 413 via BodySizeLimitMiddleware). Does not require Gemini extractor."
+      },
+      "response": []
+    },
+    {
+      "name": "6. POST /api/reply-resolve — valid request structure",
+      "event": [
+        {
+          "listen": "pre-request",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const envAnalysisId = pm.environment.get('analysis_id');",
+              "const envOriginalMessage = pm.environment.get('original_message');",
+              "const envSnapshot = pm.environment.get('requirements_snapshot');",
+              "",
+              "const fallbackMessage = \"Hey! We need a modern website for our fitness studio, PulseLab, built pretty quickly — ideally before next month's launch event.\";",
+              "",
+              "pm.variables.set('rr_analysis_id', envAnalysisId || 'sample-analysis-id-001');",
+              "pm.variables.set('rr_original_message_json', JSON.stringify(envOriginalMessage || fallbackMessage));",
+              "",
+              "if (envSnapshot) {",
+              "    try {",
+              "        JSON.parse(envSnapshot);",
+              "        pm.variables.set('rr_requirements_json', envSnapshot);",
+              "    } catch (e) {",
+              "        pm.variables.set('rr_requirements_json', '[]');",
+              "    }",
+              "} else {",
+              "    pm.variables.set('rr_requirements_json', '[]');",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const hasProofToken = Boolean((pm.environment.get('proof_token') || '').trim());",
+              "const body = pm.response.json();",
+              "",
+              "if (hasProofToken) {",
+              "    pm.test('Status code is 200 (extractor active) or 503 (extractor unavailable)', function () {",
+              "        pm.expect(pm.response.code).to.be.oneOf([200, 503]);",
+              "    });",
+              "",
+              "    if (pm.response.code === 200) {",
+              "        const allowedStatuses = ['confirmed', 'unclear', 'missing', 'added_by_you'];",
+              "        pm.test('ReplyResolveResponse JSON schema is valid', function () {",
+              "            pm.expect(body).to.have.all.keys('resolutions');",
+              "            pm.expect(body.resolutions).to.be.an('array');",
+              "            body.resolutions.forEach(function (res) {",
+              "                pm.expect(res).to.have.all.keys(",
+              "                    'requirement_id',",
+              "                    'requirement_name',",
+              "                    'proposed_status',",
+              "                    'old_quote',",
+              "                    'new_quote',",
+              "                    'quote_verified',",
+              "                    'contradiction',",
+              "                    'contradiction_reason'",
+              "                );",
+              "                pm.expect(allowedStatuses).to.include(res.proposed_status);",
+              "                pm.expect(res.quote_verified).to.be.a('boolean');",
+              "                pm.expect(res.contradiction).to.be.a('boolean');",
+              "                if (res.contradiction) {",
+              "                    pm.expect(res.proposed_status).to.not.eql('confirmed');",
+              "                }",
+              "            });",
+              "        });",
+              "    } else if (pm.response.code === 503) {",
+              "        pm.test('Unavailable extractor returns safe ErrorResponse JSON', function () {",
+              "            pm.expect(body).to.have.all.keys('detail');",
+              "            pm.expect(body.detail).to.be.oneOf([",
+              "                'Extraction service is unavailable.',",
+              "                'Extraction service timed out.'",
+              "            ]);",
+              "        });",
+              "        console.warn('Proof token passed verification, but extractor returned 503. Wire the real Gemini RequirementExtractor for 200 OK.');",
+              "    }",
+              "} else {",
+              "    pm.test('Without captured proof_token, backend rejects with 401', function () {",
+              "        pm.response.to.have.status(401);",
+              "        pm.expect(body).to.have.all.keys('detail');",
+              "        pm.expect(body.detail).to.eql('Missing evidence proof token.');",
+              "    });",
+              "    console.warn('No proof_token in environment yet. Run Request 3 with a real Gemini RequirementExtractor first to test authenticated reply resolution.');",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-BriefReady-Proof",
+            "value": "{{proof_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"analysis_id\": \"{{rr_analysis_id}}\",\n  \"original_message\": {{rr_original_message_json}},\n  \"reply_message\": \"Thanks for the questions!\\n1. Launch event is on May 15, so we need the live site by May 10.\\n2. Budget is capped at $3,500 total.\\n3. We actually already use Mindbody — can we embed Mindbody instead of building custom Stripe checkout?\\n4. We will provide all copy and photos by April 25.\",\n  \"requirements\": {{rr_requirements_json}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/reply-resolve",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "reply-resolve"
+          ]
+        },
+        "description": "Tests ReplyResolveRequest contract using the exact captured analysis_id, original_message, requirements_snapshot, and X-BriefReady-Proof header. Full 200 OK flow requires the real Gemini RequirementExtractor and a captured proof_token from Request 3. If no proof_token is present, asserts the expected 401 missing-token rejection."
+      },
+      "response": []
+    },
+    {
+      "name": "7. POST /api/reply-resolve — missing proof token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 401 Unauthorized', function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "",
+              "pm.test('ErrorResponse JSON reports missing evidence proof token', function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.all.keys('detail');",
+              "    pm.expect(body.detail).to.eql('Missing evidence proof token.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"analysis_id\": \"missing-token-check\",\n  \"original_message\": \"We need a homepage and a class schedule page for PulseLab.\",\n  \"reply_message\": \"Budget is capped at $3,500 total.\",\n  \"requirements\": [\n    {\n      \"id\": \"req_schedule\",\n      \"name\": \"Class schedule page\",\n      \"status\": \"confirmed\",\n      \"quote\": \"a class schedule page\",\n      \"quote_verified\": true,\n      \"question\": \"\",\n      \"impact\": [\"scope\"],\n      \"source\": \"original_message\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/reply-resolve",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "reply-resolve"
+          ]
+        },
+        "description": "Omits X-BriefReady-Proof header completely. Proof check executes before the extractor, so this always returns 401 even without Gemini."
+      },
+      "response": []
+    },
+    {
+      "name": "8. POST /api/reply-resolve — invalid proof token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 403 Forbidden', function () {",
+              "    pm.response.to.have.status(403);",
+              "});",
+              "",
+              "pm.test('ErrorResponse JSON rejects invalid evidence proof token', function () {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.all.keys('detail');",
+              "    pm.expect(body.detail).to.eql('Invalid evidence proof token.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-BriefReady-Proof",
+            "value": "invalid-payload.invalid-signature"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"analysis_id\": \"invalid-token-check\",\n  \"original_message\": \"We need a homepage and a class schedule page for PulseLab.\",\n  \"reply_message\": \"Budget is capped at $3,500 total.\",\n  \"requirements\": [\n    {\n      \"id\": \"req_schedule\",\n      \"name\": \"Class schedule page\",\n      \"status\": \"confirmed\",\n      \"quote\": \"a class schedule page\",\n      \"quote_verified\": true,\n      \"question\": \"\",\n      \"impact\": [\"scope\"],\n      \"source\": \"original_message\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/reply-resolve",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "reply-resolve"
+          ]
+        },
+        "description": "Sends a malformed/forged X-BriefReady-Proof token. Constant-time HMAC verification runs before the extractor, so this always returns 403 even without Gemini."
+      },
+      "response": []
+    },
+    {
+      "name": "9. POST /api/reply-resolve — tampered requirement metadata",
+      "event": [
+        {
+          "listen": "pre-request",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Never mutate the captured environment requirements_snapshot.",
+              "const envSnapshot = pm.environment.get('requirements_snapshot');",
+              "const envAnalysisId = pm.environment.get('analysis_id');",
+              "const envOriginalMessage = pm.environment.get('original_message');",
+              "",
+              "let tamperedCopy = [];",
+              "if (envSnapshot) {",
+              "    try {",
+              "        const parsed = JSON.parse(envSnapshot);",
+              "        if (Array.isArray(parsed)) {",
+              "            tamperedCopy = JSON.parse(JSON.stringify(parsed));",
+              "        }",
+              "    } catch (e) {",
+              "        tamperedCopy = [];",
+              "    }",
+              "}",
+              "",
+              "if (tamperedCopy.length > 0) {",
+              "    tamperedCopy[0].quote = 'TAMPERED FABRICATED QUOTE';",
+              "    tamperedCopy[0].status = 'confirmed';",
+              "    tamperedCopy[0].quote_verified = true;",
+              "    tamperedCopy[0].source = 'original_message';",
+              "} else {",
+              "    tamperedCopy.push({",
+              "        id: 'tampered_req_001',",
+              "        name: 'Tampered requirement',",
+              "        status: 'confirmed',",
+              "        quote: 'TAMPERED FABRICATED QUOTE',",
+              "        quote_verified: true,",
+              "        question: '',",
+              "        impact: ['cost'],",
+              "        source: 'original_message'",
+              "    });",
+              "}",
+              "",
+              "// Store strictly in request-local variables so environment snapshot stays untouched.",
+              "pm.variables.set('tampered_analysis_id', envAnalysisId || 'tampered-check-001');",
+              "pm.variables.set(",
+              "    'tampered_original_message_json',",
+              "    JSON.stringify(envOriginalMessage || 'We need a homepage and a class schedule page for PulseLab.')",
+              ");",
+              "pm.variables.set('tampered_requirements_json', JSON.stringify(tamperedCopy));",
+              "pm.variables.set('snapshot_before_request', envSnapshot || '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const hasProofToken = Boolean((pm.environment.get('proof_token') || '').trim());",
+              "const body = pm.response.json();",
+              "",
+              "pm.test('Captured requirements_snapshot environment variable was NOT modified', function () {",
+              "    const current = pm.environment.get('requirements_snapshot') || '';",
+              "    pm.expect(current).to.eql(pm.variables.get('snapshot_before_request'));",
+              "});",
+              "",
+              "if (hasProofToken) {",
+              "    pm.test('Tampered evidence is rejected with 403 Forbidden', function () {",
+              "        pm.response.to.have.status(403);",
+              "    });",
+              "",
+              "    pm.test('ErrorResponse JSON reports evidence integrity failure', function () {",
+              "        pm.expect(body).to.have.all.keys('detail');",
+              "        pm.expect(body.detail).to.eql('Evidence integrity check failed.');",
+              "    });",
+              "} else {",
+              "    pm.test('Without captured proof_token, backend rejects with 401', function () {",
+              "        pm.response.to.have.status(401);",
+              "        pm.expect(body).to.have.all.keys('detail');",
+              "        pm.expect(body.detail).to.eql('Missing evidence proof token.');",
+              "    });",
+              "    console.warn('No proof_token in environment yet. Capture a real token from Request 3 (or mint one locally using backend/POSTMAN_TESTING_GUIDE.md) to verify 403 Evidence integrity check failed.');",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-BriefReady-Proof",
+            "value": "{{proof_token}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"analysis_id\": \"{{tampered_analysis_id}}\",\n  \"original_message\": {{tampered_original_message_json}},\n  \"reply_message\": \"Budget is capped at $3,500 total.\",\n  \"requirements\": {{tampered_requirements_json}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/reply-resolve",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "reply-resolve"
+          ]
+        },
+        "description": "Deep-clones `requirements_snapshot` in a Pre-request script into a request-local copy, tampers with signed metadata (quote/status/quote_verified/source), and leaves the environment snapshot untouched. With a valid `proof_token` (from Request 3 or a locally minted dev token), asserts HTTP 403 `Evidence integrity check failed.` before the extractor runs."
+      },
+      "response": []
+    },
+    {
+      "name": "10. POST /api/reply-resolve — expired token scenario",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const sentHeader = (pm.request.headers.get('X-BriefReady-Proof') || '').trim();",
+              "const body = pm.response.json();",
+              "",
+              "if (sentHeader === '') {",
+              "    pm.test('Empty token is rejected with 401 Unauthorized', function () {",
+              "        pm.response.to.have.status(401);",
+              "        pm.expect(body).to.have.all.keys('detail');",
+              "        pm.expect(body.detail).to.eql('Missing evidence proof token.');",
+              "    });",
+              "    console.warn('Supply a genuinely signed expired token (see backend/POSTMAN_TESTING_GUIDE.md) to verify HTTP 401 Evidence proof token has expired.');",
+              "} else if (sentHeader === 'REPLACE_WITH_EXPIRED_SIGNED_PROOF_TOKEN') {",
+              "    pm.test('Unsigned placeholder token is rejected before expiry check with 403 Forbidden', function () {",
+              "        pm.response.to.have.status(403);",
+              "        pm.expect(body).to.have.all.keys('detail');",
+              "        pm.expect(body.detail).to.eql('Invalid evidence proof token.');",
+              "    });",
+              "    console.warn('Replace the X-BriefReady-Proof header with a genuinely signed expired token (see backend/POSTMAN_TESTING_GUIDE.md) to verify HTTP 401 Evidence proof token has expired.');",
+              "} else {",
+              "    pm.test('Expired signed token is rejected with 401 Unauthorized', function () {",
+              "        pm.response.to.have.status(401);",
+              "    });",
+              "",
+              "    pm.test('ErrorResponse JSON reports token expiration', function () {",
+              "        pm.expect(body).to.have.all.keys('detail');",
+              "        pm.expect(body.detail).to.eql('Evidence proof token has expired.');",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-BriefReady-Proof",
+            "value": "REPLACE_WITH_EXPIRED_SIGNED_PROOF_TOKEN"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"analysis_id\": \"expired-token-check\",\n  \"original_message\": \"We need a homepage and a class schedule page for PulseLab.\",\n  \"reply_message\": \"Budget is capped at $3,500 total.\",\n  \"requirements\": [\n    {\n      \"id\": \"req_schedule\",\n      \"name\": \"Class schedule page\",\n      \"status\": \"confirmed\",\n      \"quote\": \"a class schedule page\",\n      \"quote_verified\": true,\n      \"question\": \"\",\n      \"impact\": [\"scope\"],\n      \"source\": \"original_message\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/reply-resolve",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "reply-resolve"
+          ]
+        },
+        "description": "Verifies expired proof-token rejection. IMPORTANT: evidence_proof.py verifies the HMAC signature BEFORE checking `exp`, so an unsigned/placeholder token returns 403 (`Invalid evidence proof token.`). To assert HTTP 401 (`Evidence proof token has expired.`), replace `REPLACE_WITH_EXPIRED_SIGNED_PROOF_TOKEN` with a token signed by your local server's PROOF_SIGNING_SECRET whose `exp` is in the past (see backend/POSTMAN_TESTING_GUIDE.md). Does not require Gemini extractor."
+      },
+      "response": []
+    }
+  ]
+}
