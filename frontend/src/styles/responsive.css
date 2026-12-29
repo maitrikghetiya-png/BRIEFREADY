@@ -1,0 +1,69 @@
+/* Responsive Breakpoints */
+
+@media (max-width: 1024px) {
+  .split-layout {
+    grid-template-columns: 1fr !important;
+  }
+
+  .sticky-panel {
+    position: static !important;
+    max-height: none !important;
+  }
+}
+
+@media (max-width: 960px) {
+  .desktop-only {
+    display: none !important;
+  }
+
+  .mobile-only {
+    display: inline-flex !important;
+  }
+}
+
+@media (min-width: 961px) {
+  .mobile-only {
+    display: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding: 0 16px;
+  }
+
+  .page-shell {
+    padding-top: 20px;
+    padding-bottom: 48px;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .grid-3 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .grid-2 {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Print / PDF Export Styles */
+@media print {
+  body {
+    background: #FFFFFF !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .card {
+    box-shadow: none !important;
+    border-color: #CBD5E1 !important;
+    break-inside: avoid;
+  }
+}
