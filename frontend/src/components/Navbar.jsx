@@ -51,7 +51,9 @@ export function Navbar() {
             letterSpacing: '-0.02em',
           }}
         >
-          <span
+          <motion.span
+            whileHover={{ rotate: [0, -8, 8, 0], scale: 1.08 }}
+            transition={{ duration: 0.35 }}
             style={{
               width: '34px',
               height: '34px',
@@ -65,7 +67,7 @@ export function Navbar() {
             }}
           >
             <ShieldCheck size={19} strokeWidth={2.4} aria-hidden="true" />
-          </span>
+          </motion.span>
           <span>BriefReady</span>
         </Link>
 

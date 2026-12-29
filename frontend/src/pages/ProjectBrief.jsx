@@ -114,12 +114,17 @@ export function ProjectBrief() {
             </h2>
 
             <div style={{ display: 'grid', gap: '16px' }}>
-              {BRIEF_SECTIONS.map((section) => {
+              {BRIEF_SECTIONS.map((section, idx) => {
                 const field = briefFields[section.key] || { value: 'To be confirmed', source: 'pending' };
                 const isPending = field.value === 'To be confirmed' || !field.value.trim();
 
                 return (
-                  <div key={section.key}>
+                  <motion.div
+                    key={section.key}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22, delay: Math.min(idx * 0.03, 0.3) }}
+                  >
                     <div
                       style={{
                         display: 'flex',
@@ -157,7 +162,7 @@ export function ProjectBrief() {
                       onChange={(e) => updateBriefField(section.key, e.target.value)}
                       placeholder={section.placeholder}
                     />
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>

@@ -99,7 +99,13 @@ export function Export() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <CheckCircle2 size={28} style={{ color: 'var(--status-confirmed)' }} aria-hidden="true" />
+            <motion.div
+              initial={{ scale: 0, rotate: -20 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 18 }}
+            >
+              <CheckCircle2 size={28} style={{ color: 'var(--status-confirmed)' }} aria-hidden="true" />
+            </motion.div>
             <div>
               <h1 style={{ fontSize: '1.3rem', fontWeight: 800 }}>Brief Ready for Handoff</h1>
               <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
@@ -109,23 +115,25 @@ export function Export() {
           </div>
 
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyBrief}>
+            <motion.button type="button" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="btn btn-secondary btn-sm" onClick={handleCopyBrief}>
               {copiedBrief ? <Check size={14} /> : <Copy size={14} />}
               {copiedBrief ? 'Brief Copied' : 'Copy Complete Brief'}
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
               className="btn btn-secondary btn-sm"
               onClick={handleCopyQuestions}
               disabled={topQuestions.length === 0}
             >
               {copiedQuestions ? <Check size={14} /> : <Copy size={14} />}
               {copiedQuestions ? 'Questions Copied' : 'Copy Top 5 Questions'}
-            </button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={handleDownloadPdf}>
+            </motion.button>
+            <motion.button type="button" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="btn btn-primary btn-sm" onClick={handleDownloadPdf}>
               <Printer size={14} aria-hidden="true" />
               Download PDF
-            </button>
+            </motion.button>
           </div>
         </motion.div>
 
