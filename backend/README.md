@@ -97,7 +97,8 @@ pytest -v
 
 ## Implemented Endpoints & Boundaries
 
-- `GET /health`, `GET /api/health`
+- `GET /health`, `GET /api/health` (lightweight liveness checks; do not touch Redis or Gemini)
+- `GET /ready` (production readiness check: executes a short-timeout, read-only Redis `PING` on the existing `RedisRateLimiter` client/pool without modifying counters, and verifies required production dependency configuration; returns `200` when ready or safe `503` without exposing URLs, credentials, or exception messages)
 - `POST /api/analyze` (returns `503` until a real `RequirementExtractor` is wired)
 - `POST /api/reply-resolve` (verifies `X-BriefReady-Proof`; returns `503` until a real `RequirementExtractor` is wired)
 - `app/services/evidence_proof.py`: HMAC-SHA256 signing & verification

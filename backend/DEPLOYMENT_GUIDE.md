@@ -15,8 +15,9 @@ BriefReady uses FastAPI to process client messages, extract candidate requiremen
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/health` | Basic health check |
-| GET | `/api/health` | API health check |
+| GET | `/health` | Lightweight liveness check (no external calls) |
+| GET | `/api/health` | API-prefixed lightweight liveness check (no external calls) |
+| GET | `/ready` | Readiness check: read-only Redis `PING` (reusing existing pool with short timeout) and required production dependency presence; returns `200` or safe `503` |
 | POST | `/api/analyze` | Analyze original client message |
 | POST | `/api/reply-resolve` | Resolve client reply against existing requirements |
 

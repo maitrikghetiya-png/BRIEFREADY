@@ -47,9 +47,21 @@ class _FakeAtomicRedis:
         self.now_ms = now_ms
         self.buckets: dict[str, list[tuple[str, int]]] = {}
         self.eval_calls: list[tuple[str, int, str, str, str, str]] = []
+        self.ping_calls: int = 0
         self.closed = False
         self.fail_with: Exception | None = None
+        self.ping_fail_with: Exception | None = None
+        self.ping_delay_seconds: float = 0.0
+        self.ping_result: bool = True
         self.bad_return: object | None = None
+
+    async def ping(self) -> bool:
+        self.ping_calls += 1
+        if self.ping_delay_seconds > 0:
+            await asyncio.sleep(self.ping_delay_seconds)
+        if self.ping_fail_with is not None:
+            raise self.ping_fail_with
+        return self.ping_result
 
     async def eval(
         self,
@@ -429,3 +441,172 @@ class TestRedisFailureAndProductionStartup:
             )
         assert u1.status_code == 200
         assert u2.status_code == 429
+
+
+class TestReadinessEndpoint:
+    def test_ready_returns_200_reuses_client_and_does_not_mutate_counters(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        import redis.asyncio as redis_async
+
+        from_url_calls = 0
+        fake_client = _FakeAtomicRedis()
+
+        def _fake_from_url(url: str, **kwargs):
+            nonlocal from_url_calls
+            from_url_calls += 1
+            return fake_client
+
+        monkeypatch.setattr(redis_async, "from_url", _fake_from_url)
+        settings = Settings(
+            _env_file=None,
+            app_env="production",
+            proof_signing_secret=_SIGNING_SECRET,
+            redis_url="rediss://default:SUPER_SECRET_PW@redis.internal:6380/0",
+            gemini_api_key="test-key-present",
+            rate_limit_redis_timeout_seconds=1.0,
+        )
+        app = create_app(settings=settings)
+        assert from_url_calls == 1
+
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.get("/ready")
+
+        assert resp.status_code == 200
+        assert resp.json() == {
+            "status": "ready",
+            "service": "briefready-backend",
+            "checks": {
+                "redis": "ok",
+                "proof_signing": "ok",
+                "gemini": "ok",
+            },
+        }
+        assert from_url_calls == 1
+        assert fake_client.ping_calls == 1
+        assert fake_client.eval_calls == []
+        assert fake_client.buckets == {}
+        assert "SUPER_SECRET_PW" not in resp.text
+        assert "redis.internal" not in resp.text
+
+    def test_ready_returns_503_on_redis_timeout_without_leaking_details(self) -> None:
+        fake_client = _FakeAtomicRedis()
+        fake_client.ping_delay_seconds = 0.5
+        limiter = RedisRateLimiter(fake_client)
+        settings = Settings(
+            _env_file=None,
+            app_env="production",
+            proof_signing_secret=_SIGNING_SECRET,
+            rate_limit_redis_timeout_seconds=0.1,
+        )
+        app = create_app(settings=settings, extractor=_StubExtractor(), rate_limiter=limiter)
+
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.get("/ready")
+
+        assert resp.status_code == 503
+        assert resp.json() == {
+            "status": "not_ready",
+            "service": "briefready-backend",
+            "checks": {
+                "redis": "unavailable",
+                "proof_signing": "ok",
+                "gemini": "ok",
+            },
+        }
+        assert fake_client.ping_calls == 1
+        assert fake_client.eval_calls == []
+
+    def test_ready_returns_503_on_redis_connection_failure_and_redacts_secrets(self) -> None:
+        fake_client = _FakeAtomicRedis()
+        secret_url = "rediss://default:ULTRA_SECRET_REDIS_PW@internal-redis.prod:6380/0"
+        fake_client.ping_fail_with = ConnectionError(f"Connection refused for {secret_url}")
+        limiter = RedisRateLimiter(fake_client)
+        settings = Settings(
+            _env_file=None,
+            app_env="production",
+            proof_signing_secret=_SIGNING_SECRET,
+            rate_limit_redis_timeout_seconds=1.0,
+        )
+        app = create_app(settings=settings, extractor=_StubExtractor(), rate_limiter=limiter)
+
+        with TestClient(app, raise_server_exceptions=False) as client:
+            # /health stays lightweight liveness 200 without pinging Redis.
+            health = client.get("/health")
+            api_health = client.get("/api/health")
+            assert health.status_code == 200
+            assert api_health.status_code == 200
+            assert fake_client.ping_calls == 0
+
+            # /ready checks Redis PING and fails closed with safe 503.
+            resp = client.get("/ready")
+
+        assert resp.status_code == 503
+        assert resp.json() == {
+            "status": "not_ready",
+            "service": "briefready-backend",
+            "checks": {
+                "redis": "unavailable",
+                "proof_signing": "ok",
+                "gemini": "ok",
+            },
+        }
+        assert "ULTRA_SECRET_REDIS_PW" not in resp.text
+        assert "internal-redis.prod" not in resp.text
+        assert "Connection refused" not in resp.text
+        assert fake_client.ping_calls == 1
+        assert fake_client.eval_calls == []
+
+    def test_ready_returns_503_when_redis_ping_returns_false(self) -> None:
+        fake_client = _FakeAtomicRedis()
+        fake_client.ping_result = False
+        limiter = RedisRateLimiter(fake_client)
+        settings = Settings(
+            _env_file=None,
+            app_env="production",
+            proof_signing_secret=_SIGNING_SECRET,
+        )
+        app = create_app(settings=settings, extractor=_StubExtractor(), rate_limiter=limiter)
+
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.get("/ready")
+
+        assert resp.status_code == 503
+        assert resp.json()["checks"]["redis"] == "unavailable"
+
+    def test_ready_reports_missing_gemini_key_in_production(self) -> None:
+        fake_client = _FakeAtomicRedis()
+        limiter = RedisRateLimiter(fake_client)
+        settings = Settings(
+            _env_file=None,
+            app_env="production",
+            proof_signing_secret=_SIGNING_SECRET,
+            gemini_api_key=None,
+        )
+        app = create_app(settings=settings, rate_limiter=limiter)
+
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.get("/ready")
+
+        assert resp.status_code == 503
+        assert resp.json() == {
+            "status": "not_ready",
+            "service": "briefready-backend",
+            "checks": {
+                "redis": "ok",
+                "proof_signing": "ok",
+                "gemini": "not_configured",
+            },
+        }
+
+    def test_ready_skips_redis_in_development_with_noop_limiter(self) -> None:
+        settings = Settings(_env_file=None, app_env="development", redis_url=None)
+        app = create_app(settings=settings, extractor=_StubExtractor())
+
+        with TestClient(app, raise_server_exceptions=False) as client:
+            resp = client.get("/ready")
+
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "ready"
+        assert resp.json()["checks"]["redis"] == "skipped"
+

@@ -39,6 +39,19 @@ class HealthResponse(BaseModel):
     environment: str
 
 
+ReadinessCheckStatus = Literal["ok", "unavailable", "not_configured", "skipped"]
+
+
+class ReadinessResponse(BaseModel):
+    """Safe readiness endpoint response exposing check statuses only (no secrets/URLs)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["ready", "not_ready"]
+    service: str = "briefready-backend"
+    checks: dict[str, ReadinessCheckStatus]
+
+
 class ErrorResponse(BaseModel):
     """Safe API error payload that never echoes raw client message content."""
 

@@ -18,11 +18,16 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import Settings, get_settings
 from app.routers import analyze, reply_resolve
-from app.schemas import HealthResponse
+from app.schemas import HealthResponse, ReadinessCheckStatus, ReadinessResponse
 from app.services.evidence_proof import PROOF_HEADER_NAME
 from app.services.extractor import RequirementExtractor
 from app.services.gemini_extraction import GeminiRequirementExtractor
-from app.services.rate_limiter import NoOpRateLimiter, RateLimiter, RedisRateLimiter
+from app.services.rate_limiter import (
+    NoOpRateLimiter,
+    RateLimiter,
+    RateLimiterUnavailableError,
+    RedisRateLimiter,
+)
 
 logger = logging.getLogger("briefready.backend")
 
@@ -288,6 +293,73 @@ def create_app(
     async def api_health() -> HealthResponse:
         """API-prefixed liveness endpoint."""
         return _build_health()
+
+    @app.get("/ready", response_model=ReadinessResponse, tags=["health"])
+    async def ready() -> JSONResponse:
+        """Readiness check verifying Redis connectivity (PING) and required prod dependencies.
+
+        Never exposes Redis URLs, credentials, secrets, or internal exception messages,
+        and never mutates rate-limit counters or application data.
+        """
+        checks: dict[str, ReadinessCheckStatus] = {}
+        limiter = getattr(app.state, "rate_limiter", None)
+
+        # 1. Redis connectivity via existing rate-limiter client/pool (read-only PING).
+        if isinstance(limiter, RedisRateLimiter):
+            try:
+                await limiter.ping(
+                    timeout_seconds=app_settings.rate_limit_redis_timeout_seconds
+                )
+                checks["redis"] = "ok"
+            except (RateLimiterUnavailableError, Exception):
+                checks["redis"] = "unavailable"
+        elif isinstance(limiter, NoOpRateLimiter):
+            checks["redis"] = "unavailable" if app_settings.is_production else "skipped"
+        elif limiter is None:
+            checks["redis"] = "unavailable" if app_settings.is_production else "skipped"
+        else:
+            checks["redis"] = "skipped"
+
+        # 2. Proof signing secret presence (never expose or inspect contents beyond length).
+        signing_secret = app_settings.proof_signing_secret or ""
+        if app_settings.is_production:
+            checks["proof_signing"] = "ok" if len(signing_secret) >= 32 else "not_configured"
+        else:
+            checks["proof_signing"] = "ok" if signing_secret else "not_configured"
+
+        # 3. Extraction dependency readiness (server-side Gemini key or injected extractor).
+        extractor_obj = getattr(app.state, "extractor", None)
+        if extractor_obj is None:
+            checks["gemini"] = "not_configured"
+        elif isinstance(extractor_obj, GeminiRequirementExtractor):
+            has_gemini = bool(extractor_obj.api_key) or extractor_obj.client is not None
+            checks["gemini"] = "ok" if has_gemini else "not_configured"
+        else:
+            checks["gemini"] = "ok"
+
+        redis_ok = checks["redis"] == "ok" or (
+            not app_settings.is_production and checks["redis"] == "skipped"
+        )
+        # In non-production, allow a custom non-NoOp limiter without ping() to remain ready.
+        if checks["redis"] == "skipped" and limiter is not None and not isinstance(limiter, NoOpRateLimiter):
+            redis_ok = True
+
+        if app_settings.is_production:
+            is_ready = (
+                redis_ok
+                and checks["proof_signing"] == "ok"
+                and checks["gemini"] == "ok"
+            )
+        else:
+            is_ready = redis_ok
+
+        payload = ReadinessResponse(
+            status="ready" if is_ready else "not_ready",
+            service="briefready-backend",
+            checks=checks,
+        )
+        status_code = 200 if is_ready else 503
+        return JSONResponse(status_code=status_code, content=payload.model_dump())
 
     return app
 

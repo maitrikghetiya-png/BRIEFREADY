@@ -10,6 +10,7 @@ enforce any request limits.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import inspect
 import ipaddress
@@ -225,6 +226,36 @@ class RedisRateLimiter:
         """Return True if allowed, False if rate-limited."""
         decision = await self.check_request(key=key, route=route)
         return decision.allowed
+
+    async def ping(self, *, timeout_seconds: float | None = None) -> bool:
+        """Perform a read-only Redis PING using the existing client and connection pool.
+
+        Applies a short timeout, never modifies rate-limit counters or app data,
+        and raises RateLimiterUnavailableError without exposing URLs or secrets.
+        """
+        timeout = 2.0 if timeout_seconds is None else max(0.05, float(timeout_seconds))
+        try:
+            result = await asyncio.wait_for(self._client.ping(), timeout=timeout)
+        except asyncio.TimeoutError:
+            logger.warning("rate_limiter_ping_timeout")
+            raise RateLimiterUnavailableError(
+                "Rate limiting service is unavailable."
+            ) from None
+        except Exception as exc:
+            logger.warning(
+                "rate_limiter_ping_failed error_type=%s",
+                type(exc).__name__,
+            )
+            raise RateLimiterUnavailableError(
+                "Rate limiting service is unavailable."
+            ) from None
+
+        if not result:
+            logger.warning("rate_limiter_ping_rejected")
+            raise RateLimiterUnavailableError(
+                "Rate limiting service is unavailable."
+            )
+        return True
 
     async def close(self) -> None:
         """Close the underlying Redis client cleanly during application shutdown."""
