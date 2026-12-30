@@ -3,6 +3,14 @@ import { BRIEF_SECTIONS } from '../constants/sampleData';
 
 const BriefContext = createContext(null);
 
+function cloneRequirements(reqs = []) {
+  if (!Array.isArray(reqs)) return [];
+  if (typeof structuredClone === 'function') {
+    return structuredClone(reqs);
+  }
+  return JSON.parse(JSON.stringify(reqs));
+}
+
 function buildInitialBrief(requirements = []) {
   const confirmedItems = requirements
     .filter((r) => r.status === 'confirmed' && r.quote_verified === true)
@@ -29,17 +37,24 @@ function buildInitialBrief(requirements = []) {
 export function BriefProvider({ children }) {
   const [originalMessage, setOriginalMessage] = useState('');
   const [analysis, setAnalysis] = useState(null);
+  const [proofToken, setProofToken] = useState(null);
+  const [signedRequirements, setSignedRequirements] = useState([]);
   const [requirements, setRequirements] = useState([]);
   const [briefFields, setBriefFields] = useState(() => buildInitialBrief([]));
   const [customItems, setCustomItems] = useState([]);
   const [replyResolutions, setReplyResolutions] = useState([]);
 
   const loadAnalysisResult = useCallback((message, result) => {
-    const reqs = Array.isArray(result?.requirements) ? result.requirements : [];
+    const rawReqs = Array.isArray(result?.requirements) ? result.requirements : [];
+    const immutableSnapshot = cloneRequirements(rawReqs);
+    const mutableCopy = cloneRequirements(rawReqs);
+
     setOriginalMessage(message);
     setAnalysis(result);
-    setRequirements(reqs);
-    setBriefFields(buildInitialBrief(reqs));
+    setProofToken(result?.proofToken || null);
+    setSignedRequirements(immutableSnapshot);
+    setRequirements(mutableCopy);
+    setBriefFields(buildInitialBrief(mutableCopy));
     setCustomItems([]);
     setReplyResolutions([]);
   }, []);
@@ -47,6 +62,8 @@ export function BriefProvider({ children }) {
   const clearWorkspace = useCallback(() => {
     setOriginalMessage('');
     setAnalysis(null);
+    setProofToken(null);
+    setSignedRequirements([]);
     setRequirements([]);
     setBriefFields(buildInitialBrief([]));
     setCustomItems([]);
@@ -55,6 +72,7 @@ export function BriefProvider({ children }) {
 
   /**
    * Allows the user to downgrade or correct a requirement status (never upgrades to Confirmed without backend verification).
+   * Local edits only update mutable `requirements` and never mutate `signedRequirements`.
    */
   const updateRequirementStatus = useCallback((reqId, nextStatus) => {
     setRequirements((prev) =>
@@ -129,6 +147,8 @@ export function BriefProvider({ children }) {
     originalMessage,
     setOriginalMessage,
     analysis,
+    proofToken,
+    signedRequirements,
     requirements,
     briefFields,
     customItems,

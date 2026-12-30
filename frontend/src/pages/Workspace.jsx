@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Sparkles, Trash2, ArrowRight, ShieldAlert, FileText } from 'lucide-react';
-import { analyzeClientMessage } from '../services/api';
+import { analyzeClientMessage, formatApiError } from '../services/api';
 import { SAMPLE_CLIENT_MESSAGE } from '../constants/sampleData';
 import { useBrief } from '../context/BriefContext';
 import { ErrorState, LoadingState } from '../components/StateViews';
@@ -45,7 +45,7 @@ export function Workspace() {
       loadAnalysisResult(message.trim(), result);
       navigate('/analysis');
     } catch (err) {
-      setError(err.message || 'Failed to analyse the client message.');
+      setError(formatApiError(err, 'Failed to analyse the client message.'));
     } finally {
       setIsLoading(false);
     }
@@ -232,7 +232,11 @@ export function Workspace() {
               exit={{ opacity: 0, y: -6 }}
               style={{ marginTop: '20px' }}
             >
-              <ErrorState message={error} onRetry={handleAnalyze} />
+              <ErrorState
+                title={error.title}
+                message={error.message}
+                onRetry={error.canRetry ? handleAnalyze : undefined}
+              />
             </motion.div>
           )}
         </AnimatePresence>

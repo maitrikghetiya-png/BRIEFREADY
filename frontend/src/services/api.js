@@ -1,18 +1,123 @@
-const API_BASE_URL = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const API_BASE_URL = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
 
-async function request(path, options = {}) {
+export class ApiError extends Error {
+  constructor(message, { status = null, body = null, retryAfter = null } = {}) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.body = body;
+    this.retryAfter = retryAfter;
+  }
+}
+
+export function formatApiError(err, fallback = 'An unexpected error occurred.') {
+  const status = err instanceof ApiError ? err.status : null;
+  const retryAfter = err instanceof ApiError ? err.retryAfter : null;
+
+  if (status === 401) {
+    return {
+      status,
+      title: 'Session proof expired or missing',
+      message:
+        'Your Proof Lock token is missing or expired. Please rerun analysis in the Workspace before resolving this reply.',
+      canRetry: false,
+      needsReanalysis: true,
+    };
+  }
+
+  if (status === 403) {
+    return {
+      status,
+      title: 'Proof verification failed',
+      message:
+        'The backend rejected the request due to a proof verification or integrity check failure. Please rerun analysis rather than modifying requirements.',
+      canRetry: false,
+      needsReanalysis: true,
+    };
+  }
+
+  if (status === 429) {
+    const retryNote = retryAfter
+      ? ` Please wait ${/^\d+$/.test(retryAfter) ? `${retryAfter} seconds` : retryAfter} before trying again.`
+      : ' Please wait a moment before trying again.';
+    return {
+      status,
+      title: 'Rate limit reached',
+      message: `Too many requests were sent to the verification service.${retryNote}`,
+      canRetry: true,
+      needsReanalysis: false,
+    };
+  }
+
+  if (status === 503) {
+    return {
+      status,
+      title: 'Verification service temporarily unavailable',
+      message:
+        'The backend verification service is temporarily unavailable. Please try again in a few moments.',
+      canRetry: true,
+      needsReanalysis: false,
+    };
+  }
+
+  if (status === 0) {
+    return {
+      status,
+      title: 'Unable to reach verification service',
+      message:
+        'Could not connect to the BriefReady backend. Please check your connection and try again.',
+      canRetry: true,
+      needsReanalysis: false,
+    };
+  }
+
+  return {
+    status,
+    title: 'Request could not be completed',
+    message: err instanceof ApiError && err.message ? err.message : fallback,
+    canRetry: true,
+    needsReanalysis: false,
+  };
+}
+
+function getSafeErrorMessage(status, data) {
+  if (status === 401) {
+    return 'Proof token is missing or expired. Please rerun analysis before resolving the reply.';
+  }
+  if (status === 403) {
+    return 'Proof verification or integrity check failed.';
+  }
+  if (status === 429) {
+    return 'Too many requests. Rate limit reached.';
+  }
+  if (status === 503) {
+    return 'Verification service is temporarily unavailable. Please try again later.';
+  }
+  if (typeof data?.detail === 'string' && data.detail.length <= 200) {
+    return data.detail;
+  }
+  if (typeof data?.message === 'string' && data.message.length <= 200) {
+    return data.message;
+  }
+  return `Request failed with status ${status}`;
+}
+
+async function requestWithMeta(path, options = {}) {
+  const { headers: customHeaders = {}, ...fetchOptions } = options;
+
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
+      ...fetchOptions,
       headers: {
+        ...customHeaders,
         'Content-Type': 'application/json',
-        ...options.headers,
       },
-      ...options,
     });
   } catch {
-    throw new Error(
-      `Unable to connect to the BriefReady backend at ${API_BASE_URL}. Please ensure FastAPI is running.`
+    throw new ApiError(
+      'Unable to connect to the BriefReady verification service. Please check your connection and try again.',
+      { status: 0 }
     );
   }
 
@@ -24,11 +129,15 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
-    const detail = data?.detail || data?.message || `Request failed with status ${response.status}`;
-    throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+    const retryAfter = response.headers.get('Retry-After');
+    throw new ApiError(getSafeErrorMessage(response.status, data), {
+      status: response.status,
+      body: data,
+      retryAfter: retryAfter ? retryAfter.trim() : null,
+    });
   }
 
-  return data;
+  return { data, headers: response.headers };
 }
 
 /**
@@ -173,7 +282,6 @@ function localAnalyzeClientMessage(message) {
     });
   }
 
-  // Fallback for arbitrary messages that didn't match specific keywords
   if (requirements.length === 0) {
     const firstSentence = splitLinesAndSentences(message)[0] || '';
     const verified = verifyQuoteInText(message, firstSentence);
@@ -191,6 +299,7 @@ function localAnalyzeClientMessage(message) {
   return {
     analysis_id: `local_${Date.now()}`,
     requirements,
+    proofToken: null,
   };
 }
 
@@ -280,22 +389,27 @@ function localResolveClientReply({ originalMessage, replyMessage, requirements =
 }
 
 /**
- * Sends the original client message to FastAPI (when VITE_API_URL is set)
- * or runs the in-memory Proof Lock verification stub when no backend is configured.
- * Contract: POST /api/analyze { message } -> { analysis_id, requirements: [...] }
+ * Sends the original client message to FastAPI and captures the X-BriefReady-Proof header.
+ * Contract: POST /api/analyze { message } -> { analysis_id, requirements: [...] } + X-BriefReady-Proof header
  */
 export async function analyzeClientMessage(message) {
   if (!API_BASE_URL) {
     return localAnalyzeClientMessage(message);
   }
-  return request('/api/analyze', {
+  const { data, headers } = await requestWithMeta('/api/analyze', {
     method: 'POST',
     body: JSON.stringify({ message }),
   });
+
+  const proofToken = headers.get('X-BriefReady-Proof') || null;
+  return {
+    ...data,
+    proofToken,
+  };
 }
 
 /**
- * Sends a client follow-up reply against the current analysis to detect resolved items & contradictions.
+ * Sends a client follow-up reply against the signed requirements snapshot with X-BriefReady-Proof.
  * Contract: POST /api/reply-resolve { analysis_id, original_message, reply_message, requirements }
  */
 export async function resolveClientReply({
@@ -303,12 +417,17 @@ export async function resolveClientReply({
   originalMessage,
   replyMessage,
   requirements,
+  proofToken,
 }) {
   if (!API_BASE_URL) {
     return localResolveClientReply({ originalMessage, replyMessage, requirements });
   }
-  return request('/api/reply-resolve', {
+
+  const headers = proofToken ? { 'X-BriefReady-Proof': proofToken } : {};
+
+  const { data } = await requestWithMeta('/api/reply-resolve', {
     method: 'POST',
+    headers,
     body: JSON.stringify({
       analysis_id: analysisId,
       original_message: originalMessage,
@@ -316,4 +435,6 @@ export async function resolveClientReply({
       requirements,
     }),
   });
+
+  return data;
 }

@@ -10,7 +10,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { useBrief } from '../context/BriefContext';
-import { resolveClientReply } from '../services/api';
+import { formatApiError, resolveClientReply } from '../services/api';
 import { SAMPLE_CLIENT_REPLY } from '../constants/sampleData';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews';
@@ -19,6 +19,8 @@ export function ReplyResolve() {
   const {
     analysis,
     originalMessage,
+    proofToken,
+    signedRequirements,
     requirements,
     replyResolutions,
     setReplyResolutions,
@@ -59,11 +61,12 @@ export function ReplyResolve() {
         analysisId: analysis.analysis_id,
         originalMessage,
         replyMessage: replyText.trim(),
-        requirements,
+        requirements: signedRequirements,
+        proofToken,
       });
       setReplyResolutions(Array.isArray(data?.resolutions) ? data.resolutions : []);
     } catch (err) {
-      setError(err.message || 'Could not process the client reply.');
+      setError(formatApiError(err, 'Could not process the client reply.'));
     } finally {
       setIsLoading(false);
     }
@@ -160,7 +163,19 @@ export function ReplyResolve() {
 
             {error && !isLoading && (
               <div style={{ marginTop: '18px' }}>
-                <ErrorState message={error} onRetry={handleResolve} />
+                <ErrorState
+                  title={error.title}
+                  message={error.message}
+                  onRetry={error.canRetry ? handleResolve : undefined}
+                  action={
+                    error.needsReanalysis ? (
+                      <Link to="/workspace" className="btn btn-primary btn-sm">
+                        Rerun Analysis
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </Link>
+                    ) : undefined
+                  }
+                />
               </div>
             )}
           </form>
