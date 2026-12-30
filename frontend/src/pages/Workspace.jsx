@@ -57,15 +57,18 @@ export function Workspace() {
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          style={{ marginBottom: '22px' }}
+          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+          style={{ marginBottom: '24px' }}
         >
-          <h1 style={{ fontSize: '1.85rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
-            Client Request Workspace
+          <span className="eyebrow" style={{ marginBottom: '8px' }}>
+            WORKSPACE
+          </span>
+          <h1 style={{ fontSize: 'clamp(1.75rem, 3vw, 2.2rem)', fontWeight: 700 }}>
+            Client Request Input
           </h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: '6px' }}>
-            Paste the client&apos;s raw message below. BriefReady will extract candidate
-            requirements and run backend Proof Lock verification.
+          <p style={{ color: 'var(--text-secondary)', marginTop: '6px', maxWidth: '640px' }}>
+            Paste a raw client email, chat thread, or inquiry. BriefReady extracts candidate
+            requirements and runs backend Proof Lock verification.
           </p>
         </motion.div>
 
@@ -73,9 +76,9 @@ export function Workspace() {
           onSubmit={handleAnalyze}
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.32, delay: 0.06 }}
-          className="card"
-          style={{ padding: '24px' }}
+          transition={{ duration: 0.34, delay: 0.06 }}
+          className="glass-panel"
+          style={{ padding: '26px' }}
         >
           <div
             style={{
@@ -92,45 +95,41 @@ export function Workspace() {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '7px',
-                fontWeight: 700,
-                fontSize: '0.95rem',
+                gap: '8px',
+                fontWeight: 600,
+                fontSize: '0.94rem',
               }}
             >
-              <FileText size={16} style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
+              <FileText size={16} style={{ color: 'var(--accent-lavender)' }} aria-hidden="true" />
               Original Client Message
             </label>
 
             <div style={{ display: 'flex', gap: '8px' }}>
-              <motion.button
+              <button
                 type="button"
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
                 className="btn btn-secondary btn-sm"
                 onClick={handleLoadSample}
                 disabled={isLoading}
               >
                 <Sparkles size={14} aria-hidden="true" />
                 Load sample message
-              </motion.button>
-              <motion.button
+              </button>
+              <button
                 type="button"
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
                 className="btn btn-ghost btn-sm"
                 onClick={handleClear}
                 disabled={isLoading || message.length === 0}
               >
                 <Trash2 size={14} aria-hidden="true" />
                 Clear
-              </motion.button>
+              </button>
             </div>
           </div>
 
           <textarea
             id="client-message-input"
             className="textarea"
-            rows={10}
+            rows={11}
             maxLength={MAX_CHARS}
             value={message}
             onChange={(e) => {
@@ -144,12 +143,12 @@ export function Workspace() {
 
           <div
             style={{
-              height: '3px',
+              height: '2px',
               width: '100%',
-              background: 'var(--bg-subtle)',
+              background: 'rgba(255, 255, 255, 0.06)',
               borderRadius: 'var(--radius-pill)',
               overflow: 'hidden',
-              marginTop: '10px',
+              marginTop: '12px',
             }}
           >
             <motion.div
@@ -157,7 +156,7 @@ export function Workspace() {
               transition={{ duration: 0.2 }}
               style={{
                 height: '100%',
-                background: trimmedLength >= 10 ? 'var(--accent-primary)' : 'var(--status-unclear)',
+                background: trimmedLength >= 10 ? 'var(--accent-violet)' : 'var(--status-unclear)',
               }}
             />
           </div>
@@ -169,37 +168,29 @@ export function Workspace() {
               alignItems: 'center',
               flexWrap: 'wrap',
               gap: '12px',
-              marginTop: '10px',
+              marginTop: '12px',
             }}
           >
             <span
               id="workspace-char-count"
-              style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}
+              style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--text-muted)' }}
             >
-              {message.length.toLocaleString()} / {MAX_CHARS.toLocaleString()} characters
-              {trimmedLength > 0 && trimmedLength < 10 && ' (enter at least 10 characters)'}
+              {message.length.toLocaleString()} / {MAX_CHARS.toLocaleString()} chars
+              {trimmedLength > 0 && trimmedLength < 10 && ' · minimum 10 chars'}
             </span>
 
-            <motion.button
-              type="submit"
-              whileHover={isReady ? { y: -1, scale: 1.02 } : undefined}
-              whileTap={isReady ? { scale: 0.97 } : undefined}
-              className="btn btn-primary"
-              disabled={!isReady}
-            >
-              {isLoading ? 'Analysing...' : 'Analyse Request'}
+            <button type="submit" className="btn btn-primary" disabled={!isReady}>
+              {isLoading ? 'Analyzing...' : 'Analyze Request'}
               <ArrowRight size={16} aria-hidden="true" />
-            </motion.button>
+            </button>
           </div>
 
           <div
             id="workspace-privacy-note"
+            className="surface-panel"
             style={{
-              marginTop: '16px',
-              padding: '12px 14px',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-page)',
-              border: '1px solid var(--border-color)',
+              marginTop: '18px',
+              padding: '13px 15px',
               display: 'flex',
               alignItems: 'flex-start',
               gap: '10px',
@@ -209,13 +200,13 @@ export function Workspace() {
           >
             <ShieldAlert
               size={16}
-              style={{ color: 'var(--accent-primary)', flexShrink: 0, marginTop: '2px' }}
+              style={{ color: 'var(--accent-lavender)', flexShrink: 0, marginTop: '2px' }}
               aria-hidden="true"
             />
             <span>
-              <strong>Privacy &amp; Proof Lock notice:</strong> Your text is sent to the
-              FastAPI backend and AI provider for candidate extraction. Only quotes
-              independently verified by the backend can be marked Confirmed.
+              <strong style={{ color: 'var(--text-main)' }}>Privacy &amp; Proof Lock notice:</strong>{' '}
+              Your message is sent to the configured AI provider via the FastAPI backend for candidate
+              extraction. Only quotes independently verified by the backend can be marked Confirmed.
             </span>
           </div>
         </motion.form>

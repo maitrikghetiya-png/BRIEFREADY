@@ -81,15 +81,15 @@ export function ReplyResolve() {
             alignItems: 'flex-end',
             flexWrap: 'wrap',
             gap: '16px',
-            marginBottom: '22px',
+            marginBottom: '26px',
           }}
         >
           <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--accent-primary)', fontSize: '0.8125rem', fontWeight: 700 }}>
-              <MessageSquarePlus size={15} aria-hidden="true" />
+            <span className="eyebrow" style={{ marginBottom: '6px' }}>
+              <MessageSquarePlus size={13} aria-hidden="true" />
               REPLY-TO-RESOLVE
-            </div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.02em', marginTop: '4px' }}>
+            </span>
+            <h1 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.15rem)', fontWeight: 700 }}>
               Resolve Open Questions from Client Reply
             </h1>
           </div>
@@ -110,9 +110,9 @@ export function ReplyResolve() {
           }}
         >
           {/* Reply Input */}
-          <form onSubmit={handleResolve} className="card" style={{ padding: '22px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '10px', flexWrap: 'wrap' }}>
-              <label htmlFor="client-reply-input" style={{ fontWeight: 700, fontSize: '0.95rem' }}>
+          <form onSubmit={handleResolve} className="glass-panel" style={{ padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '10px', flexWrap: 'wrap' }}>
+              <label htmlFor="client-reply-input" style={{ fontWeight: 600, fontSize: '0.95rem' }}>
                 Client&apos;s New Reply
               </label>
               <button
@@ -129,7 +129,7 @@ export function ReplyResolve() {
             <textarea
               id="client-reply-input"
               className="textarea"
-              rows={8}
+              rows={9}
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
               placeholder="Paste the client's follow-up email or message here..."
@@ -137,8 +137,8 @@ export function ReplyResolve() {
             />
 
             <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                {unresolved.length} unresolved requirement(s) open
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                {unresolved.length} unresolved item(s) open
               </span>
               <button
                 type="submit"
@@ -167,17 +167,17 @@ export function ReplyResolve() {
 
           {/* Resolution Review Panel */}
           <section aria-label="Reply resolution results">
-            <div className="card" style={{ padding: '18px 20px', marginBottom: '14px' }}>
-              <h2 style={{ fontSize: '1.02rem', fontWeight: 700 }}>
+            <div className="glass-panel" style={{ padding: '18px 20px', marginBottom: '14px' }}>
+              <h2 style={{ fontSize: '1.05rem', fontWeight: 600 }}>
                 Proposed Evidence Updates
               </h2>
-              <p style={{ fontSize: '0.835rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                Old and new evidence are shown separately. Contradictions require your explicit review before applying.
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                Original and new evidence are displayed separately. Contradictions require your explicit approval before applying.
               </p>
             </div>
 
             {replyResolutions.length === 0 ? (
-              <div className="card" style={{ padding: '24px', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+              <div className="glass-panel" style={{ padding: '24px', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
                 Submit a client reply on the left to see which Unclear or Missing items can be resolved.
               </div>
             ) : (
@@ -188,9 +188,9 @@ export function ReplyResolve() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: idx * 0.05 }}
-                    className="card"
+                    className="glass-panel"
                     style={{
-                      padding: '18px',
+                      padding: '20px',
                       borderColor: item.contradiction
                         ? 'var(--status-missing-border)'
                         : 'var(--border-color)',
@@ -208,13 +208,13 @@ export function ReplyResolve() {
                     {item.contradiction && (
                       <div
                         style={{
-                          marginTop: '10px',
-                          padding: '10px 12px',
+                          marginTop: '12px',
+                          padding: '11px 13px',
                           borderRadius: 'var(--radius-sm)',
                           background: 'var(--status-missing-bg)',
                           border: '1px solid var(--status-missing-border)',
                           color: 'var(--status-missing)',
-                          fontSize: '0.835rem',
+                          fontSize: '0.84rem',
                           display: 'flex',
                           alignItems: 'flex-start',
                           gap: '8px',
@@ -227,13 +227,17 @@ export function ReplyResolve() {
                       </div>
                     )}
 
-                    <div style={{ display: 'grid', gap: '8px', marginTop: '12px', fontSize: '0.85rem' }}>
-                      <div style={{ padding: '9px 11px', borderRadius: 'var(--radius-sm)', background: 'var(--bg-page)', border: '1px solid var(--border-color)' }}>
-                        <span style={{ fontWeight: 700, color: 'var(--text-secondary)', fontSize: '0.75rem' }}>OLD EVIDENCE: </span>
+                    <div style={{ display: 'grid', gap: '8px', marginTop: '12px', fontSize: '0.86rem' }}>
+                      <div style={{ padding: '10px 12px', borderRadius: 'var(--radius-sm)', background: 'rgba(9, 10, 18, 0.65)', border: '1px solid var(--border-color)' }}>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-muted)', fontSize: '0.72rem' }}>
+                          ORIGINAL EVIDENCE:{' '}
+                        </span>
                         {item.old_quote ? `“${item.old_quote}”` : 'None'}
                       </div>
-                      <div style={{ padding: '9px 11px', borderRadius: 'var(--radius-sm)', background: 'var(--accent-primary-soft)', border: '1px solid var(--accent-primary-border)' }}>
-                        <span style={{ fontWeight: 700, color: 'var(--accent-primary)', fontSize: '0.75rem' }}>NEW REPLY EVIDENCE: </span>
+                      <div style={{ padding: '10px 12px', borderRadius: 'var(--radius-sm)', background: 'var(--accent-primary-soft)', border: '1px solid var(--accent-primary-border)' }}>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--accent-lavender)', fontSize: '0.72rem' }}>
+                          NEW REPLY EVIDENCE:{' '}
+                        </span>
                         {item.new_quote ? `“${item.new_quote}”` : 'No direct quote'}
                       </div>
                     </div>

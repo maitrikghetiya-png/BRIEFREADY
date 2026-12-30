@@ -6,10 +6,10 @@ import { useBrief } from '../context/BriefContext';
 
 const NAV_ITEMS = [
   { path: '/workspace', label: 'Workspace', icon: Sparkles },
-  { path: '/analysis', label: 'Analysis', icon: LayoutDashboard, requiresAnalysis: true },
-  { path: '/brief', label: 'Brief', icon: FileText, requiresAnalysis: true },
-  { path: '/reply-resolve', label: 'Reply-to-Resolve', icon: MessageSquarePlus, requiresAnalysis: true },
-  { path: '/export', label: 'Export', icon: Download, requiresAnalysis: true },
+  { path: '/analysis', label: 'Analysis', icon: LayoutDashboard },
+  { path: '/brief', label: 'Brief', icon: FileText },
+  { path: '/reply-resolve', label: 'Reply-to-Resolve', icon: MessageSquarePlus },
+  { path: '/export', label: 'Export', icon: Download },
 ];
 
 export function Navbar() {
@@ -25,11 +25,24 @@ export function Navbar() {
         top: 0,
         zIndex: 50,
         height: 'var(--navbar-height)',
-        backgroundColor: 'rgba(255, 255, 255, 0.86)',
-        backdropFilter: 'blur(12px)',
-        borderBottom: '1px solid var(--border-color)',
       }}
     >
+      {/* Frosted Progressive Backdrop */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: '0 0 -24px 0',
+          pointerEvents: 'none',
+          background: 'linear-gradient(to bottom, rgba(9, 10, 18, 0.88) 0%, rgba(9, 10, 18, 0.45) 60%, transparent 100%)',
+          backdropFilter: 'blur(14px)',
+          WebkitBackdropFilter: 'blur(14px)',
+          maskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)',
+          zIndex: -1,
+        }}
+      />
+
       <div
         className="container"
         style={{
@@ -46,25 +59,27 @@ export function Navbar() {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '10px',
-            fontWeight: 800,
-            fontSize: '1.08rem',
+            fontFamily: 'var(--font-heading)',
+            fontWeight: 700,
+            fontSize: '1.1rem',
             letterSpacing: '-0.02em',
+            color: 'var(--text-main)',
           }}
         >
           <span
             style={{
-              width: '34px',
-              height: '34px',
-              borderRadius: '10px',
-              background: 'var(--accent-primary)',
-              color: '#FFFFFF',
+              width: '32px',
+              height: '32px',
+              borderRadius: '9px',
+              background: 'linear-gradient(135deg, var(--accent-violet), var(--accent-blue))',
+              color: '#090A12',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: 'var(--shadow-accent)',
+              boxShadow: '0 4px 16px rgba(139, 124, 255, 0.28)',
             }}
           >
-            <ShieldCheck size={19} strokeWidth={2.4} aria-hidden="true" />
+            <ShieldCheck size={17} strokeWidth={2.4} aria-hidden="true" />
           </span>
           <span>BriefReady</span>
         </Link>
@@ -77,33 +92,7 @@ export function Navbar() {
         >
           {NAV_ITEMS.map((item) => {
             const isActive = location.pathname === item.path;
-            const disabled = item.requiresAnalysis && !analysis;
             const Icon = item.icon;
-
-            if (disabled) {
-              return (
-                <span
-                  key={item.path}
-                  aria-disabled="true"
-                  title="Analyse a client message first"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '7px 12px',
-                    borderRadius: 'var(--radius-sm)',
-                    fontSize: '0.875rem',
-                    fontWeight: 500,
-                    color: 'var(--text-muted)',
-                    cursor: 'not-allowed',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <Icon size={15} aria-hidden="true" />
-                  {item.label}
-                </span>
-              );
-            }
 
             return (
               <Link
@@ -116,9 +105,10 @@ export function Navbar() {
                   gap: '6px',
                   padding: '7px 12px',
                   borderRadius: 'var(--radius-sm)',
-                  fontSize: '0.875rem',
-                  fontWeight: isActive ? 600 : 500,
-                  color: isActive ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                  fontFamily: 'var(--font-heading)',
+                  fontSize: '0.86rem',
+                  fontWeight: 500,
+                  color: isActive ? 'var(--text-main)' : 'var(--text-secondary)',
                   transition: 'color var(--transition-fast)',
                   whiteSpace: 'nowrap',
                 }}
@@ -131,13 +121,25 @@ export function Navbar() {
                       position: 'absolute',
                       inset: 0,
                       borderRadius: 'var(--radius-sm)',
-                      background: 'var(--accent-primary-soft)',
+                      background: 'rgba(139, 124, 255, 0.14)',
+                      border: '1px solid rgba(139, 124, 255, 0.28)',
                       zIndex: -1,
                     }}
                   />
                 )}
-                <Icon size={15} aria-hidden="true" />
-                {item.label}
+                <Icon size={14} aria-hidden="true" />
+                <span>{item.label}</span>
+                {analysis && item.path === '/analysis' && (
+                  <span
+                    title="Analysis active"
+                    style={{
+                      width: '6px',
+                      height: '6px',
+                      borderRadius: '50%',
+                      background: 'var(--status-confirmed)',
+                    }}
+                  />
+                )}
               </Link>
             );
           })}
@@ -145,7 +147,7 @@ export function Navbar() {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Link to="/workspace" className="btn btn-primary btn-sm desktop-only">
-            Analyse Request
+            Analyze Brief
           </Link>
           <button
             type="button"
@@ -169,7 +171,8 @@ export function Navbar() {
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.18 }}
             style={{
-              background: 'var(--bg-surface)',
+              background: 'var(--bg-glass-strong)',
+              backdropFilter: 'blur(16px)',
               borderBottom: '1px solid var(--border-color)',
               padding: '12px 16px 16px',
               boxShadow: 'var(--shadow-md)',
@@ -177,27 +180,8 @@ export function Navbar() {
           >
             <div style={{ display: 'grid', gap: '6px' }}>
               {NAV_ITEMS.map((item) => {
-                const disabled = item.requiresAnalysis && !analysis;
                 const isActive = location.pathname === item.path;
                 const Icon = item.icon;
-                if (disabled) {
-                  return (
-                    <span
-                      key={item.path}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '10px 12px',
-                        color: 'var(--text-muted)',
-                        fontSize: '0.92rem',
-                      }}
-                    >
-                      <Icon size={16} aria-hidden="true" />
-                      {item.label}
-                    </span>
-                  );
-                }
                 return (
                   <Link
                     key={item.path}
@@ -209,8 +193,8 @@ export function Navbar() {
                       gap: '8px',
                       padding: '10px 12px',
                       borderRadius: 'var(--radius-sm)',
-                      background: isActive ? 'var(--accent-primary-soft)' : 'transparent',
-                      color: isActive ? 'var(--accent-primary)' : 'var(--text-main)',
+                      background: isActive ? 'rgba(139, 124, 255, 0.14)' : 'transparent',
+                      color: isActive ? 'var(--text-main)' : 'var(--text-secondary)',
                       fontWeight: isActive ? 600 : 500,
                       fontSize: '0.92rem',
                     }}
