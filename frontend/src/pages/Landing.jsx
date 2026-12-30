@@ -1,491 +1,363 @@
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useRef } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import {
   ArrowRight,
+  ArrowUpRight,
   ShieldCheck,
   MessageSquarePlus,
   ListOrdered,
   FileCheck2,
   Lock,
-  Sparkles,
-  AlertTriangle,
-  XCircle,
 } from 'lucide-react';
-import { StatusBadge } from '../components/StatusBadge';
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
-  visible: (i = 0) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.45, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] },
-  }),
-};
+import { ProofLockDemo } from '../components/ProofLockDemo';
+import { SpotlightCard } from '../components/SpotlightCard';
+import { StickyProofLockSection } from '../components/StickyProofLockSection';
+import { ParallaxLayer, RevealSection, useIsParallaxEnabled } from '../components/ScrollPrimitives';
 
 const FEATURES = [
   {
     icon: ShieldCheck,
     title: 'Proof Lock Verification',
+    tags: ['Quote Match', 'Backend Authority'],
+    glow: 'rgba(74, 222, 128, 0.14)',
     description:
-      'Every Confirmed requirement must have an exact supporting quote verified by the backend against the original client message. No quote, no Confirmed.',
+      'Every Confirmed requirement must carry a supporting quote independently verified by the FastAPI backend against the original client message.',
   },
   {
     icon: ListOrdered,
     title: 'Impact-Ranked Questions',
+    tags: ['Cost', 'Timeline', 'Scope'],
+    glow: 'rgba(251, 191, 36, 0.14)',
     description:
-      'Stop sending messy follow-ups. Surface the five highest-priority unanswered questions tagged by Cost, Timeline, or Scope impact.',
+      'Surface the five highest-priority unanswered questions automatically ranked by Cost, Timeline, and Scope impact.',
   },
   {
     icon: MessageSquarePlus,
     title: 'Reply-to-Resolve',
+    tags: ['Old vs New', 'Contradictions'],
+    glow: 'rgba(139, 124, 255, 0.16)',
     description:
-      'Paste the client’s reply in a separate workspace. Compare old and new evidence side-by-side and catch contradictions before updating the brief.',
+      'Paste the client’s follow-up reply, compare old and new evidence side-by-side, and review contradictions before applying updates.',
   },
 ];
 
-const STEPS = [
+const FAQS = [
   {
-    num: '01',
-    title: 'Paste the Client Request',
-    description: 'Drop in raw emails, Slack threads, or discovery notes without cleaning them up first.',
+    q: 'Why does BriefReady enforce "No quote, no Confirmed"?',
+    a: 'AI models frequently infer requirements a client never stated. Proof Lock ensures only items backed by an exact backend-verified quote can resolve to Confirmed.',
   },
   {
-    num: '02',
-    title: 'Verify Evidence with Proof Lock',
-    description: 'AI extracts candidate items while the FastAPI backend checks every quote against the source text.',
+    q: 'Can the frontend independently mark an item Confirmed?',
+    a: 'Never. The AI extracts candidate items, the FastAPI backend verifies quotes against the source text, and the frontend strictly renders the authoritative backend status.',
   },
   {
-    num: '03',
-    title: 'Review, Ask & Export',
-    description: 'Edit the structured brief, copy top client questions, resolve replies, and export with confidence.',
+    q: 'How are my own edits distinguished from client statements?',
+    a: 'Your edits never alter the original client message. Any brief field or requirement you add is clearly badged as "Added by you".',
+  },
+  {
+    q: 'What happens if a client contradicts themselves in a reply?',
+    a: 'Reply-to-Resolve compares the original evidence against the new reply, flags contradictions explicitly, and requires your approval before updating the brief.',
   },
 ];
 
 export function Landing() {
   const navigate = useNavigate();
+  const heroRef = useRef(null);
+  const parallaxEnabled = useIsParallaxEnabled();
+
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const smoothHero = useSpring(heroScroll, { stiffness: 120, damping: 24, mass: 0.4 });
+
+  const heroTextY = useTransform(smoothHero, [0, 1], [0, -48]);
+  const heroTextOpacity = useTransform(smoothHero, [0, 0.85], [1, 0.25]);
+  const heroVisualScale = useTransform(smoothHero, [0, 1], [1, 0.94]);
+  const heroVisualY = useTransform(smoothHero, [0, 1], [0, -24]);
 
   return (
-    <div className="page-shell" style={{ position: 'relative', overflow: 'hidden' }}>
-      {/* Ambient Floating Background Orbs */}
-      <motion.div
-        aria-hidden="true"
-        animate={{ x: [0, 30, -15, 0], y: [0, -20, 15, 0], scale: [1, 1.08, 0.96, 1] }}
-        transition={{ repeat: Infinity, duration: 14, ease: 'easeInOut' }}
+    <div style={{ position: 'relative' }}>
+      {/* 1. Scroll-Driven Editorial Hero + Proof Lock Visual */}
+      <section
+        ref={heroRef}
+        className="container"
         style={{
-          position: 'absolute',
-          top: '-80px',
-          right: '6%',
-          width: '340px',
-          height: '340px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(99,91,255,0.12) 0%, rgba(99,91,255,0) 70%)',
-          pointerEvents: 'none',
-          zIndex: 0,
+          paddingTop: '56px',
+          paddingBottom: '92px',
         }}
-      />
-      <motion.div
-        aria-hidden="true"
-        animate={{ x: [0, -25, 20, 0], y: [0, 25, -10, 0] }}
-        transition={{ repeat: Infinity, duration: 18, ease: 'easeInOut' }}
-        style={{
-          position: 'absolute',
-          top: '180px',
-          left: '-60px',
-          width: '280px',
-          height: '280px',
-          borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(21,128,61,0.08) 0%, rgba(21,128,61,0) 70%)',
-          pointerEvents: 'none',
-          zIndex: 0,
-        }}
-      />
-
-      {/* Hero Section */}
-      <section className="container" style={{ position: 'relative', zIndex: 1, paddingTop: '28px', paddingBottom: '56px' }}>
+      >
         <div
           className="split-layout"
           style={{
             display: 'grid',
-            gridTemplateColumns: '1.15fr 0.85fr',
-            gap: '40px',
+            gridTemplateColumns: '1.02fr 0.98fr',
+            gap: '48px',
             alignItems: 'center',
           }}
         >
-          <div>
+          <motion.div
+            style={{
+              y: parallaxEnabled ? heroTextY : 0,
+              opacity: parallaxEnabled ? heroTextOpacity : 1,
+            }}
+          >
             <motion.div
-              variants={fadeUp}
-              initial="hidden"
-              animate="visible"
-              custom={0}
-              whileHover={{ scale: 1.03 }}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35 }}
+              className="eyebrow"
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
                 padding: '6px 12px',
                 borderRadius: 'var(--radius-pill)',
                 background: 'var(--accent-primary-soft)',
-                color: 'var(--accent-primary)',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                marginBottom: '18px',
+                border: '1px solid var(--accent-primary-border)',
+                marginBottom: '22px',
               }}
             >
-              <Lock size={14} aria-hidden="true" />
+              <Lock size={12} aria-hidden="true" />
               <span>No quote, no Confirmed.</span>
             </motion.div>
 
             <motion.h1
-              variants={fadeUp}
-              initial="hidden"
-              animate="visible"
-              custom={1}
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.48, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
               style={{
-                fontSize: 'clamp(2rem, 4vw, 3.1rem)',
-                fontWeight: 800,
-                lineHeight: 1.12,
+                fontSize: 'clamp(2.4rem, 4.8vw, 3.65rem)',
+                fontWeight: 700,
+                lineHeight: 1.07,
                 letterSpacing: '-0.03em',
-                marginBottom: '18px',
+                marginBottom: '20px',
               }}
             >
-              Stop Guessing. Start Building What&apos;s Actually Requested.
+              Every project starts with{' '}
+              <span
+                style={{
+                  background:
+                    'linear-gradient(120deg, #F5F5FA 20%, var(--accent-lavender) 70%, var(--accent-blue) 100%)',
+                  WebkitBackgroundClip: 'text',
+                  WebkitTextFillColor: 'transparent',
+                }}
+              >
+                clarity.
+              </span>
             </motion.h1>
 
             <motion.p
-              variants={fadeUp}
-              initial="hidden"
-              animate="visible"
-              custom={2}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.46, delay: 0.14 }}
               style={{
                 fontSize: '1.08rem',
                 color: 'var(--text-secondary)',
-                maxWidth: '580px',
-                marginBottom: '28px',
+                maxWidth: '520px',
+                marginBottom: '32px',
+                lineHeight: 1.65,
               }}
             >
-              BriefReady turns vague client messages into evidence-backed project briefs.
-              AI extracts candidate requirements, the backend verifies every quote, and you
-              make the final decision.
+              Turn scattered client messages into verified requirements, clear decisions, and a
+              project brief you can trust.
             </motion.p>
 
             <motion.div
-              variants={fadeUp}
-              initial="hidden"
-              animate="visible"
-              custom={3}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.46, delay: 0.22 }}
               className="hero-actions"
               style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}
             >
-              <motion.button
+              <button
                 type="button"
-                whileHover={{ y: -2, scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
                 className="btn btn-primary btn-lg"
                 onClick={() => navigate('/workspace')}
               >
-                Analyse a Client Request
-                <ArrowRight size={18} aria-hidden="true" />
-              </motion.button>
-              <motion.button
-                type="button"
-                whileHover={{ y: -2, scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
-                className="btn btn-secondary btn-lg"
-                onClick={() => navigate('/workspace?sample=true')}
-              >
-                <Sparkles size={17} aria-hidden="true" />
-                Try Sample Project
-              </motion.button>
+                Analyze a Client Brief
+                <ArrowRight size={17} aria-hidden="true" />
+              </button>
+              <a href="#how-it-works" className="btn btn-secondary btn-lg">
+                See How It Works
+              </a>
             </motion.div>
-          </div>
 
-          {/* Animated Visual Preview Card */}
-          <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.96 }}
-            animate={{ opacity: 1, y: [0, -6, 0], scale: 1 }}
-            transition={{
-              opacity: { duration: 0.5, delay: 0.18 },
-              scale: { duration: 0.5, delay: 0.18 },
-              y: { repeat: Infinity, duration: 5, ease: 'easeInOut', delay: 0.7 },
-            }}
-            className="card"
-            style={{
-              padding: '22px',
-              boxShadow: 'var(--shadow-lg)',
-              borderColor: 'var(--border-color)',
-              position: 'relative',
-              overflow: 'hidden',
-            }}
-          >
-            {/* Subtle Proof Lock scan shimmer */}
             <motion.div
-              aria-hidden="true"
-              animate={{ x: ['-100%', '220%'] }}
-              transition={{ repeat: Infinity, duration: 3.5, ease: 'easeInOut', repeatDelay: 1.5 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5, delay: 0.32 }}
               style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '40%',
-                height: '2px',
-                background: 'linear-gradient(90deg, transparent, var(--accent-primary), transparent)',
-              }}
-            />
-
-            <div
-              style={{
+                marginTop: '32px',
+                paddingTop: '22px',
+                borderTop: '1px solid var(--border-color)',
                 display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                paddingBottom: '14px',
-                borderBottom: '1px solid var(--border-color)',
-                marginBottom: '14px',
+                gap: '24px',
+                flexWrap: 'wrap',
+                fontSize: '0.82rem',
+                color: 'var(--text-muted)',
               }}
             >
-              <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                PROOF LOCK PREVIEW
-              </span>
-              <motion.span
-                animate={{ opacity: [0.8, 1, 0.8] }}
-                transition={{ repeat: Infinity, duration: 2.2 }}
-                style={{
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--status-confirmed)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                }}
-              >
-                <ShieldCheck size={14} aria-hidden="true" />
-                Backend Verified
-              </motion.span>
-            </div>
+              <span>AI extracts candidates</span>
+              <span>FastAPI verifies quotes</span>
+              <span>You make the final call</span>
+            </motion.div>
+          </motion.div>
 
-            <div style={{ display: 'grid', gap: '12px' }}>
-              <motion.div
-                initial={{ opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.3 }}
-                whileHover={{ x: 4, borderColor: 'var(--status-confirmed-border)' }}
-                style={{
-                  padding: '12px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-page)',
-                  border: '1px solid var(--border-color)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <strong style={{ fontSize: '0.9rem' }}>Stripe class booking</strong>
-                  <StatusBadge status="confirmed" quoteVerified={true} size="sm" />
-                </div>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
-                  &ldquo;book classes online and pay with Stripe&rdquo;
-                </p>
-              </motion.div>
-
-              <motion.div
-                initial={{ opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.42 }}
-                whileHover={{ x: 4, borderColor: 'var(--status-unclear-border)' }}
-                style={{
-                  padding: '12px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-page)',
-                  border: '1px solid var(--border-color)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <strong style={{ fontSize: '0.9rem' }}>Launch deadline</strong>
-                  <StatusBadge status="unclear" quoteVerified={false} size="sm" />
-                </div>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <AlertTriangle size={13} style={{ color: 'var(--status-unclear)' }} aria-hidden="true" />
-                  &ldquo;before next month&apos;s launch event&rdquo; — exact date missing
-                </p>
-              </motion.div>
-
-              <motion.div
-                initial={{ opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.54 }}
-                whileHover={{ x: 4, borderColor: 'var(--status-missing-border)' }}
-                style={{
-                  padding: '12px 14px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-page)',
-                  border: '1px solid var(--border-color)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <strong style={{ fontSize: '0.9rem' }}>Hosting &amp; maintenance</strong>
-                  <StatusBadge status="missing" quoteVerified={false} size="sm" />
-                </div>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <XCircle size={13} style={{ color: 'var(--status-missing)' }} aria-hidden="true" />
-                  No owner or budget specified
-                </p>
-              </motion.div>
-            </div>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.52, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            style={{
+              scale: parallaxEnabled ? heroVisualScale : 1,
+              y: parallaxEnabled ? heroVisualY : 0,
+            }}
+          >
+            <ProofLockDemo />
           </motion.div>
         </div>
       </section>
 
-      {/* Problem & Solution */}
-      <section className="container" style={{ position: 'relative', zIndex: 1, paddingBottom: '56px' }}>
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-          className="card grid-2"
-          style={{
-            padding: '28px',
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '24px',
-          }}
-        >
-          <div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--status-missing)', letterSpacing: '0.04em' }}>
-              THE PROBLEM
-            </span>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginTop: '6px', marginBottom: '8px' }}>
-              Vague client messages hide scope traps
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9375rem' }}>
-              Freelancers and small agencies often assume what &ldquo;modern website&rdquo; or
-              &ldquo;quickly&rdquo; means—leading to unpaid revisions, missed deadlines, and
-              contradictions mid-build.
-            </p>
-          </div>
-          <div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--status-confirmed)', letterSpacing: '0.04em' }}>
-              THE SOLUTION
-            </span>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginTop: '6px', marginBottom: '8px' }}>
-              Evidence-locked briefs before you commit
-            </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9375rem' }}>
-              BriefReady separates verified client facts from assumptions. Anything without a
-              backend-verified quote is flagged Unclear or Missing so you ask the right questions early.
-            </p>
-          </div>
-        </motion.div>
-      </section>
+      {/* 2. Sticky Scroll-Driven Proof Lock Experience */}
+      <StickyProofLockSection />
 
-      {/* Core Features */}
-      <section className="container" style={{ position: 'relative', zIndex: 1, paddingBottom: '56px' }}>
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          style={{ marginBottom: '24px' }}
-        >
-          <h2 style={{ fontSize: '1.6rem', fontWeight: 800, letterSpacing: '-0.02em' }}>
-            Built for clarity, not AI guesswork
+      {/* 3. Scroll-Driven Feature Cards */}
+      <section
+        id="features"
+        className="container"
+        style={{ paddingBottom: '104px', scrollMarginTop: '84px' }}
+      >
+        <RevealSection style={{ marginBottom: '32px' }}>
+          <span className="eyebrow">CAPABILITIES</span>
+          <h2 style={{ fontSize: 'clamp(1.75rem, 3vw, 2.35rem)', fontWeight: 600, marginTop: '8px' }}>
+            Built for precision, not guesswork
           </h2>
-          <p style={{ color: 'var(--text-secondary)', marginTop: '6px' }}>
-            Every screen keeps the original client message and human review in control.
-          </p>
-        </motion.div>
+        </RevealSection>
 
-        <div
-          className="grid-3"
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}
-        >
+        <div className="grid-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
           {FEATURES.map((feature, idx) => {
             const Icon = feature.icon;
             return (
-              <motion.div
-                key={feature.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                whileHover={{ y: -5, boxShadow: 'var(--shadow-lg)' }}
-                transition={{ duration: 0.32, delay: idx * 0.08 }}
-                className="card"
-                style={{ padding: '24px' }}
-              >
-                <motion.div
-                  whileHover={{ rotate: [0, -8, 8, 0], scale: 1.08 }}
-                  transition={{ duration: 0.35 }}
-                  style={{
-                    width: '44px',
-                    height: '44px',
-                    borderRadius: '12px',
-                    background: 'var(--accent-primary-soft)',
-                    color: 'var(--accent-primary)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginBottom: '14px',
-                  }}
+              <ParallaxLayer key={feature.title} offset={idx === 1 ? 18 : 8}>
+                <SpotlightCard
+                  delay={idx * 0.08}
+                  glowColor={feature.glow}
+                  style={{ padding: '26px', height: '100%' }}
                 >
-                  <Icon size={21} aria-hidden="true" />
-                </motion.div>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px' }}>
-                  {feature.title}
-                </h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9125rem' }}>
-                  {feature.description}
-                </p>
-              </motion.div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '18px' }}>
+                    <div
+                      style={{
+                        width: '42px',
+                        height: '42px',
+                        borderRadius: '11px',
+                        background: 'var(--accent-primary-soft)',
+                        border: '1px solid var(--accent-primary-border)',
+                        color: 'var(--accent-lavender)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Icon size={20} aria-hidden="true" />
+                    </div>
+                    <ArrowUpRight size={16} style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
+                  </div>
+                  <h3 style={{ fontSize: '1.08rem', fontWeight: 600, marginBottom: '8px' }}>
+                    {feature.title}
+                  </h3>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '18px' }}>
+                    {feature.description}
+                  </p>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    {feature.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '0.7rem',
+                          padding: '3px 9px',
+                          borderRadius: 'var(--radius-pill)',
+                          background: 'rgba(255, 255, 255, 0.05)',
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </SpotlightCard>
+              </ParallaxLayer>
             );
           })}
         </div>
       </section>
 
-      {/* Three-step Workflow */}
-      <section className="container" style={{ position: 'relative', zIndex: 1, paddingBottom: '56px' }}>
-        <div className="card" style={{ padding: '32px' }}>
-          <h2 style={{ fontSize: '1.45rem', fontWeight: 800, marginBottom: '22px' }}>
-            How BriefReady works in 3 steps
-          </h2>
-          <div
-            className="grid-3"
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}
-          >
-            {STEPS.map((step, idx) => (
+      {/* 4. Asymmetric Open FAQ */}
+      <section className="container" style={{ paddingBottom: '96px' }}>
+        <div
+          className="split-layout"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '0.78fr 1.22fr',
+            gap: '48px',
+            alignItems: 'start',
+          }}
+        >
+          <RevealSection className="sticky-panel" style={{ position: 'sticky', top: '96px' }}>
+            <span className="eyebrow">TRUST &amp; CLARITY</span>
+            <h2 style={{ fontSize: 'clamp(1.75rem, 3vw, 2.3rem)', fontWeight: 600, marginTop: '8px' }}>
+              Good questions, answered.
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', marginTop: '10px' }}>
+              Every status in BriefReady is auditable back to the client&apos;s own words.
+            </p>
+          </RevealSection>
+
+          <dl style={{ margin: 0 }}>
+            {FAQS.map((item, idx) => (
               <motion.div
-                key={step.num}
-                initial={{ opacity: 0, y: 16 }}
+                key={item.q}
+                initial={{ opacity: 0, y: 14 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                whileHover={{ y: -3, borderColor: 'var(--accent-primary-border)' }}
-                transition={{ duration: 0.3, delay: idx * 0.1 }}
+                viewport={{ once: true, amount: 0.25 }}
+                transition={{ duration: 0.36, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }}
                 style={{
-                  padding: '18px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-page)',
-                  border: '1px solid var(--border-color)',
+                  padding: '22px 0',
+                  borderTop: idx === 0 ? '1px solid var(--border-color)' : 'none',
+                  borderBottom: '1px solid var(--border-color)',
                 }}
               >
-                <span
-                  style={{
-                    fontSize: '0.78rem',
-                    fontWeight: 800,
-                    color: 'var(--accent-primary)',
-                    fontFamily: 'var(--font-mono)',
-                  }}
-                >
-                  STEP {step.num}
-                </span>
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, marginTop: '6px', marginBottom: '6px' }}>
-                  {step.title}
-                </h3>
-                <p style={{ fontSize: '0.8875rem', color: 'var(--text-secondary)' }}>
-                  {step.description}
-                </p>
+                <dt style={{ fontWeight: 600, fontSize: '1.02rem', marginBottom: '8px' }}>
+                  {item.q}
+                </dt>
+                <dd style={{ margin: 0, fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
+                  {item.a}
+                </dd>
               </motion.div>
             ))}
-          </div>
+          </dl>
         </div>
       </section>
 
-      {/* Privacy Notice & Footer */}
-      <footer className="container" style={{ position: 'relative', zIndex: 1, borderTop: '1px solid var(--border-color)', paddingTop: '28px' }}>
+      {/* 5. Final CTA & Footer */}
+      <section className="container" style={{ textAlign: 'center', paddingBottom: '84px' }}>
+        <RevealSection className="glass-panel" style={{ padding: '48px 24px', maxWidth: '780px', margin: '0 auto' }}>
+          <h2 style={{ fontSize: 'clamp(1.9rem, 3.6vw, 2.65rem)', fontWeight: 700, marginBottom: '14px' }}>
+            Start with evidence, not assumptions.
+          </h2>
+          <p style={{ color: 'var(--text-secondary)', maxWidth: '480px', margin: '0 auto 26px', fontSize: '0.96rem' }}>
+            Paste your next client inquiry and get a Proof Lock verified brief in seconds.
+          </p>
+          <div style={{ display: 'inline-flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => navigate('/workspace')}>
+              Analyze a Client Brief <ArrowRight size={17} aria-hidden="true" />
+            </button>
+            <button type="button" className="btn btn-secondary btn-lg" onClick={() => navigate('/workspace?sample=true')}>
+              Try Sample Project
+            </button>
+          </div>
+        </RevealSection>
+      </section>
+
+      <footer className="container" style={{ borderTop: '1px solid var(--border-color)', padding: '28px 24px 48px' }}>
         <div
           style={{
             display: 'flex',
@@ -493,18 +365,21 @@ export function Landing() {
             alignItems: 'center',
             flexWrap: 'wrap',
             gap: '16px',
-            fontSize: '0.85rem',
+            fontSize: '0.84rem',
             color: 'var(--text-secondary)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <FileCheck2 size={16} style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
+            <FileCheck2 size={15} style={{ color: 'var(--accent-lavender)' }} aria-hidden="true" />
             <span>
-              <strong>BriefReady</strong> — Team Power Rangers. Client messages are sent to the
-              configured AI provider via FastAPI for candidate extraction.
+              <strong>BriefReady</strong> — Built by{' '}
+              <Link to="/about" style={{ color: 'var(--text-main)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+                Team Power Rangers
+              </Link>
+              . Client messages are sent to the configured AI provider via FastAPI.
             </span>
           </div>
-          <span>No quote, no Confirmed.</span>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>No quote, no Confirmed.</span>
         </div>
       </footer>
     </div>

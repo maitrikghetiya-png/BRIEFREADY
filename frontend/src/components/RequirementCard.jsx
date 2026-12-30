@@ -31,11 +31,11 @@ export function RequirementCard({
       exit={{ opacity: 0, scale: 0.96, y: -8 }}
       whileHover={{ y: -2, boxShadow: 'var(--shadow-md)' }}
       transition={{ duration: 0.25, delay: Math.min(index * 0.045, 0.25), ease: [0.22, 1, 0.36, 1] }}
-      className="card"
+      className="glass-panel"
       style={{
-        padding: '18px 20px',
-        borderColor: isHighlighted ? 'var(--accent-primary)' : 'var(--border-color)',
-        boxShadow: isHighlighted ? '0 0 0 3px var(--accent-primary-soft)' : 'var(--shadow-sm)',
+        padding: '20px 22px',
+        borderColor: isHighlighted ? 'var(--accent-primary-border)' : 'var(--border-color)',
+        boxShadow: isHighlighted ? '0 0 0 2px rgba(139, 124, 255, 0.25), var(--shadow-md)' : 'var(--shadow-sm)',
       }}
     >
       {/* Top Row: Name + Status */}
@@ -106,9 +106,9 @@ export function RequirementCard({
             marginTop: '12px',
             width: '100%',
             textAlign: 'left',
-            padding: '10px 12px',
+            padding: '11px 13px',
             borderRadius: 'var(--radius-sm)',
-            background: isHighlighted ? 'var(--accent-primary-soft)' : 'var(--bg-page)',
+            background: isHighlighted ? 'var(--accent-primary-soft)' : 'rgba(9, 10, 18, 0.65)',
             border: `1px solid ${isHighlighted ? 'var(--accent-primary-border)' : 'var(--border-color)'}`,
             display: 'flex',
             alignItems: 'flex-start',
@@ -142,17 +142,17 @@ export function RequirementCard({
           </span>
         </motion.button>
       ) : (
-        <div
-          style={{
-            marginTop: '12px',
-            padding: '9px 12px',
-            borderRadius: 'var(--radius-sm)',
-            background: 'var(--bg-page)',
-            border: '1px dashed var(--border-strong)',
-            fontSize: '0.835rem',
-            color: 'var(--text-secondary)',
-          }}
-        >
+          <div
+            style={{
+              marginTop: '12px',
+              padding: '10px 13px',
+              borderRadius: 'var(--radius-sm)',
+              background: 'rgba(9, 10, 18, 0.5)',
+              border: '1px dashed var(--border-strong)',
+              fontSize: '0.835rem',
+              color: 'var(--text-secondary)',
+            }}
+          >
           No supporting quote found in client message.
         </div>
       )}

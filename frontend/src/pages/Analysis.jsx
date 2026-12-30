@@ -94,15 +94,15 @@ export function Analysis() {
             alignItems: 'flex-end',
             flexWrap: 'wrap',
             gap: '16px',
-            marginBottom: '22px',
+            marginBottom: '26px',
           }}
         >
           <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--accent-primary)', fontSize: '0.8125rem', fontWeight: 700 }}>
-              <ShieldCheck size={15} aria-hidden="true" />
+            <span className="eyebrow" style={{ marginBottom: '6px' }}>
+              <ShieldCheck size={13} aria-hidden="true" />
               PROOF LOCK DASHBOARD
-            </div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.02em', marginTop: '4px' }}>
+            </span>
+            <h1 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.15rem)', fontWeight: 700 }}>
               Requirements &amp; Evidence
             </h1>
           </div>
@@ -132,9 +132,9 @@ export function Analysis() {
         >
           {/* Left Sticky Panel */}
           <aside
-            className="card sticky-panel"
+            className="glass-panel sticky-panel"
             style={{
-              padding: '20px',
+              padding: '22px',
               position: 'sticky',
               top: 'calc(var(--navbar-height) + 20px)',
               maxHeight: 'calc(100vh - 110px)',
@@ -147,12 +147,17 @@ export function Analysis() {
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: '12px',
-                paddingBottom: '10px',
+                marginBottom: '14px',
+                paddingBottom: '12px',
                 borderBottom: '1px solid var(--border-color)',
               }}
             >
-              <h2 style={{ fontSize: '0.95rem', fontWeight: 700 }}>Original Client Message</h2>
+              <div>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                  SOURCE TEXT
+                </span>
+                <h2 style={{ fontSize: '0.98rem', fontWeight: 600 }}>Original Client Message</h2>
+              </div>
               {activeRequirement?.quote && (
                 <button
                   type="button"
@@ -175,7 +180,7 @@ export function Analysis() {
           <section aria-label="Extracted requirements">
             {/* Summary Counts & Filters */}
             <div
-              className="card"
+              className="glass-panel"
               style={{
                 padding: '14px 16px',
                 marginBottom: '16px',
@@ -203,8 +208,8 @@ export function Analysis() {
                   );
                 })}
               </div>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                Click any quote to highlight in source
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                Click any quote to highlight
               </span>
             </div>
 
@@ -235,7 +240,7 @@ export function Analysis() {
             {/* Add User-Created Requirement ("Added by you") */}
             <form
               onSubmit={handleAddCustom}
-              className="card"
+              className="glass-panel"
               style={{
                 marginTop: '16px',
                 padding: '16px',

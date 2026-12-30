@@ -70,20 +70,20 @@ export function ProjectBrief() {
             alignItems: 'flex-end',
             flexWrap: 'wrap',
             gap: '16px',
-            marginBottom: '24px',
+            marginBottom: '26px',
           }}
         >
           <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--accent-primary)', fontSize: '0.8125rem', fontWeight: 700 }}>
-              <FileText size={15} aria-hidden="true" />
+            <span className="eyebrow" style={{ marginBottom: '6px' }}>
+              <FileText size={13} aria-hidden="true" />
               EDITABLE BRIEF &amp; TOP QUESTIONS
-            </div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.02em', marginTop: '4px' }}>
+            </span>
+            <h1 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.15rem)', fontWeight: 700 }}>
               Project Brief
             </h1>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Lock size={14} aria-hidden="true" />
-              Editing fields here does not alter the original client message.
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '7px' }}>
+              <Lock size={14} style={{ color: 'var(--accent-lavender)' }} aria-hidden="true" />
+              Edits here are labelled &ldquo;Added by you&rdquo; and never alter the original client message.
             </p>
           </div>
 
@@ -107,30 +107,40 @@ export function ProjectBrief() {
             alignItems: 'start',
           }}
         >
-          {/* Editable 12-Section Brief */}
-          <section className="card" style={{ padding: '22px' }} aria-label="Editable project brief">
-            <h2 style={{ fontSize: '1.08rem', fontWeight: 700, marginBottom: '16px' }}>
-              Structured Brief Sections
+          {/* Editorial 12-Section Brief */}
+          <section className="glass-panel" style={{ padding: '26px' }} aria-label="Editable project brief">
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '18px' }}>
+              Structured Brief Document
             </h2>
 
-            <div style={{ display: 'grid', gap: '16px' }}>
-              {BRIEF_SECTIONS.map((section) => {
+            <div style={{ display: 'grid', gap: '18px' }}>
+              {BRIEF_SECTIONS.map((section, idx) => {
                 const field = briefFields[section.key] || { value: 'To be confirmed', source: 'pending' };
                 const isPending = field.value === 'To be confirmed' || !field.value.trim();
 
                 return (
-                  <div key={section.key}>
+                  <motion.div
+                    key={section.key}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, delay: Math.min(idx * 0.025, 0.25) }}
+                    style={{
+                      paddingBottom: '16px',
+                      borderBottom: idx === BRIEF_SECTIONS.length - 1 ? 'none' : '1px solid var(--border-color)',
+                    }}
+                  >
                     <div
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        marginBottom: '6px',
+                        marginBottom: '8px',
+                        gap: '8px',
                       }}
                     >
                       <label
                         htmlFor={`brief-${section.key}`}
-                        style={{ fontSize: '0.875rem', fontWeight: 700 }}
+                        style={{ fontSize: '0.9rem', fontWeight: 600 }}
                       >
                         {section.label}
                       </label>
@@ -140,7 +150,8 @@ export function ProjectBrief() {
                       {isPending && (
                         <span
                           style={{
-                            fontSize: '0.75rem',
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '0.72rem',
                             fontWeight: 600,
                             color: 'var(--status-unclear)',
                           }}
@@ -157,7 +168,7 @@ export function ProjectBrief() {
                       onChange={(e) => updateBriefField(section.key, e.target.value)}
                       placeholder={section.placeholder}
                     />
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>
@@ -166,7 +177,7 @@ export function ProjectBrief() {
           {/* Top 5 Impact-Ranked Questions */}
           <aside aria-label="Impact-ranked client questions">
             <div
-              className="card"
+              className="glass-panel"
               style={{
                 padding: '18px 20px',
                 marginBottom: '14px',
@@ -178,11 +189,11 @@ export function ProjectBrief() {
               }}
             >
               <div>
-                <h2 style={{ fontSize: '1.05rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '7px' }}>
-                  <ListOrdered size={17} style={{ color: 'var(--accent-primary)' }} aria-hidden="true" />
+                <h2 style={{ fontSize: '1.05rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <ListOrdered size={17} style={{ color: 'var(--accent-lavender)' }} aria-hidden="true" />
                   Top {topQuestions.length} Client Questions
                 </h2>
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginTop: '3px' }}>
                   Ranked by Cost, Timeline, and Scope impact.
                 </p>
               </div>
@@ -207,7 +218,7 @@ export function ProjectBrief() {
             </div>
 
             {topQuestions.length === 0 ? (
-              <div className="card" style={{ padding: '24px', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+              <div className="glass-panel" style={{ padding: '24px', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
                 All extracted requirements are confirmed with no open clarification questions.
               </div>
             ) : (

@@ -28,18 +28,19 @@ export function QuestionCard({ item, rank, index = 0 }) {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, delay: index * 0.05 }}
-      className="card"
-      style={{ padding: '16px 18px' }}
+      className="glass-panel"
+      style={{ padding: '18px 20px' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <span
             style={{
               fontFamily: 'var(--font-mono)',
-              fontSize: '0.75rem',
+              fontSize: '0.74rem',
               fontWeight: 700,
-              color: 'var(--accent-primary)',
+              color: 'var(--accent-lavender)',
               background: 'var(--accent-primary-soft)',
+              border: '1px solid var(--accent-primary-border)',
               padding: '2px 8px',
               borderRadius: 'var(--radius-sm)',
             }}
@@ -50,8 +51,9 @@ export function QuestionCard({ item, rank, index = 0 }) {
             <span
               key={tag}
               style={{
-                fontSize: '0.72rem',
-                fontWeight: 700,
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.68rem',
+                fontWeight: 600,
                 textTransform: 'uppercase',
                 letterSpacing: '0.04em',
                 padding: '2px 8px',
@@ -86,7 +88,7 @@ export function QuestionCard({ item, rank, index = 0 }) {
         </button>
       </div>
 
-      <p style={{ fontWeight: 600, fontSize: '0.96rem', marginTop: '10px', lineHeight: 1.45 }}>
+      <p style={{ fontWeight: 600, fontSize: '0.96rem', marginTop: '10px', lineHeight: 1.48 }}>
         {item.question}
       </p>
 
@@ -100,9 +102,9 @@ export function QuestionCard({ item, rank, index = 0 }) {
           color: 'var(--text-secondary)',
         }}
       >
-        <HelpCircle size={14} aria-hidden="true" />
+        <HelpCircle size={14} style={{ flexShrink: 0 }} aria-hidden="true" />
         <span>
-          <strong>Why it matters ({item.name}):</strong>{' '}
+          <strong style={{ color: 'var(--text-main)' }}>Why it matters ({item.name}):</strong>{' '}
           {IMPACT_EXPLANATIONS[primaryImpact] || IMPACT_EXPLANATIONS.scope}
         </span>
       </div>

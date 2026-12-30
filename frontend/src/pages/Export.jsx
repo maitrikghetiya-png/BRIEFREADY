@@ -85,7 +85,7 @@ export function Export() {
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="card no-print"
+          className="glass-panel no-print"
           style={{
             padding: '24px',
             marginBottom: '24px',
@@ -94,16 +94,16 @@ export function Export() {
             alignItems: 'center',
             flexWrap: 'wrap',
             gap: '16px',
-            background: 'var(--status-confirmed-bg)',
             borderColor: 'var(--status-confirmed-border)',
+            background: 'var(--status-confirmed-bg)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <CheckCircle2 size={28} style={{ color: 'var(--status-confirmed)' }} aria-hidden="true" />
+            <CheckCircle2 size={26} style={{ color: 'var(--status-confirmed)', flexShrink: 0 }} aria-hidden="true" />
             <div>
-              <h1 style={{ fontSize: '1.3rem', fontWeight: 800 }}>Brief Ready for Handoff</h1>
+              <h1 style={{ fontSize: '1.3rem', fontWeight: 700 }}>Brief Ready for Handoff</h1>
               <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-                Copy the complete brief, share the top 5 client questions, or save as PDF.
+                Copy the complete brief, share the top 5 client questions, or print to PDF.
               </p>
             </div>
           </div>
@@ -130,30 +130,30 @@ export function Export() {
         </motion.div>
 
         {/* Printable Brief Summary */}
-        <article className="card" style={{ padding: '28px' }}>
-          <div style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '14px', marginBottom: '18px' }}>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 800 }}>BriefReady Project Brief</h2>
+        <article className="glass-panel" style={{ padding: '30px' }}>
+          <div style={{ borderBottom: '1px solid var(--border-color)', paddingBottom: '16px', marginBottom: '20px' }}>
+            <h2 style={{ fontSize: '1.45rem', fontWeight: 700 }}>BriefReady Project Brief</h2>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
               Verified by Proof Lock — No quote, no Confirmed.
             </p>
           </div>
 
-          <div style={{ display: 'grid', gap: '14px' }}>
-            {BRIEF_SECTIONS.map((sec) => {
+          <div style={{ display: 'grid', gap: '16px' }}>
+            {BRIEF_SECTIONS.map((sec, idx) => {
               const field = briefFields[sec.key] || { value: 'To be confirmed', source: 'pending' };
               return (
                 <div
                   key={sec.key}
                   style={{
-                    paddingBottom: '12px',
-                    borderBottom: '1px solid var(--bg-subtle)',
+                    paddingBottom: '14px',
+                    borderBottom: idx === BRIEF_SECTIONS.length - 1 ? 'none' : '1px solid var(--border-color)',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                    <strong style={{ fontSize: '0.92rem' }}>{sec.label}</strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '5px' }}>
+                    <strong style={{ fontSize: '0.94rem' }}>{sec.label}</strong>
                     {field.source === 'added_by_you' && <StatusBadge status="added_by_you" size="sm" />}
                   </div>
-                  <p style={{ fontSize: '0.9125rem', color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>
+                  <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)', whiteSpace: 'pre-wrap' }}>
                     {field.value}
                   </p>
                 </div>

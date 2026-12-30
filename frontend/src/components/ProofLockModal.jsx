@@ -47,14 +47,15 @@ export function ProofLockModal({
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="card"
+            className="glass-panel"
             style={{
               width: '100%',
               maxWidth: '580px',
               maxHeight: '90vh',
               overflowY: 'auto',
-              padding: '24px',
-              boxShadow: 'var(--shadow-lg)',
+              padding: '26px',
+              background: 'var(--bg-secondary)',
+              boxShadow: 'var(--shadow-lg), var(--shadow-glow)',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
