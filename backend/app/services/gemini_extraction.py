@@ -1,3 +1,4 @@
+
 """Gemini-backed implementation of the RequirementExtractor protocol."""
 
 from __future__ import annotations
@@ -23,24 +24,47 @@ from app.services.extractor import (
 )
 
 ImpactTag = Literal["cost", "timeline", "scope"]
-
 T = TypeVar("T", bound=BaseModel)
 
 
+class GeminiRequirementItem(BaseModel):
+    """Strict Gemini output schema for one requirement."""
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    name: str
+    quote: str | None = ""
+    question: str = ""
+    impact: list[ImpactTag] = Field(default_factory=lambda: ["scope"])
+    category: str | None = None
+    source: str | None = None
+    status: str | None = None
+    quote_verified: bool | None = None
+
+
+class GeminiReplyItem(BaseModel):
+    """Strict Gemini output schema for one reply update."""
+    model_config = ConfigDict(extra="ignore")
+
+    requirement_id: str
+    requirement_name: str
+    old_quote: str | None = ""
+    new_quote: str | None = ""
+    contradiction: bool = False
+    contradiction_reason: str = ""
+    category: str | None = None
+    proposed_status: str | None = None
+    quote_verified: bool | None = None
+
+
 class RequirementOutput(BaseModel):
-    """Structured Gemini output for original messages."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    requirements: list[dict] = Field(default_factory=list)
+    model_config = ConfigDict(extra="ignore")
+    requirements: list[GeminiRequirementItem] = Field(default_factory=list)
 
 
 class ReplyOutput(BaseModel):
-    """Structured Gemini output for client replies."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    updates: list[dict] = Field(default_factory=list)
+    model_config = ConfigDict(extra="ignore")
+    updates: list[GeminiReplyItem] = Field(default_factory=list)
 
 
 class GeminiRequirementExtractor:
@@ -53,18 +77,12 @@ class GeminiRequirementExtractor:
         model: str | None = None,
     ) -> None:
         self.settings = settings or get_settings()
-
         self.api_key = (
-            self.settings.gemini_api_key
-            or os.getenv("GEMINI_API_KEY")
+            self.settings.gemini_api_key or os.getenv("GEMINI_API_KEY")
         )
-
         self.model = (
-            model
-            or os.getenv("GEMINI_MODEL")
-            or "gemini-2.5-flash"
+            model or self.settings.gemini_model
         )
-
         self.client = client
 
     def _get_client(self):
@@ -72,10 +90,8 @@ class GeminiRequirementExtractor:
             raise ExtractorUnavailableError(
                 "Gemini API key is not configured."
             )
-
         if self.client is None:
             self.client = genai.Client(api_key=self.api_key)
-
         return self.client
 
     def _load_prompt(self) -> str:
@@ -84,7 +100,6 @@ class GeminiRequirementExtractor:
             / "prompt_templates"
             / "requirement_extraction_v1.txt"
         )
-
         try:
             return prompt_path.read_text(encoding="utf-8")
         except OSError as exc:
@@ -100,7 +115,6 @@ class GeminiRequirementExtractor:
         response_schema: type[T],
     ) -> T:
         """Generate and validate structured JSON from Gemini."""
-
         client = self._get_client()
 
         try:
@@ -114,17 +128,12 @@ class GeminiRequirementExtractor:
                     temperature=0.1,
                 ),
             )
-
-        except ExtractorUnavailableError:
-            raise
-
         except Exception as exc:
             raise ExtractorUnavailableError(
                 "Gemini provider request failed."
             ) from exc
 
         response_text = response.text
-
         if not response_text:
             raise ExtractorError(
                 "Gemini returned an empty response."
@@ -132,7 +141,6 @@ class GeminiRequirementExtractor:
 
         try:
             return response_schema.model_validate_json(response_text)
-
         except (ValidationError, ValueError, TypeError) as exc:
             raise ExtractorError(
                 "Gemini returned malformed structured JSON."
@@ -143,11 +151,8 @@ class GeminiRequirementExtractor:
         message: str,
     ) -> list[UntrustedCandidateRequirement]:
         """Extract untrusted candidates from the original client message."""
-
-        instruction = self._load_prompt()
-
         result = await self._generate(
-            instruction=instruction,
+            instruction=self._load_prompt(),
             payload={
                 "task": "original_message_extraction",
                 "client_message": message,
@@ -156,10 +161,11 @@ class GeminiRequirementExtractor:
         )
 
         candidates = []
-
         for item in result.requirements:
             try:
-                candidate = UntrustedCandidateRequirement.model_validate(item)
+                candidate = UntrustedCandidateRequirement.model_validate(
+                    item.model_dump()
+                )
             except ValidationError as exc:
                 raise ExtractorError(
                     "Gemini returned an invalid requirement candidate."
@@ -177,9 +183,6 @@ class GeminiRequirementExtractor:
         requirements: list[RequirementItem],
     ) -> list[UntrustedReplyCandidate]:
         """Extract untrusted updates from a client's follow-up reply."""
-
-        instruction = self._load_prompt()
-
         existing_requirements = [
             {
                 "id": requirement.id,
@@ -191,7 +194,7 @@ class GeminiRequirementExtractor:
         ]
 
         result = await self._generate(
-            instruction=instruction,
+            instruction=self._load_prompt(),
             payload={
                 "task": "client_reply_extraction",
                 "original_message": original_message,
@@ -207,10 +210,11 @@ class GeminiRequirementExtractor:
         }
 
         candidates = []
-
         for item in result.updates:
             try:
-                candidate = UntrustedReplyCandidate.model_validate(item)
+                candidate = UntrustedReplyCandidate.model_validate(
+                    item.model_dump()
+                )
             except ValidationError as exc:
                 raise ExtractorError(
                     "Gemini returned an invalid reply candidate."
@@ -233,3 +237,4 @@ class GeminiRequirementExtractor:
             candidates.append(candidate)
 
         return candidates
+

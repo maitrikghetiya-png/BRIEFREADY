@@ -18,13 +18,14 @@ from app.config import Settings, get_settings
 from app.routers import analyze, reply_resolve
 from app.schemas import HealthResponse
 from app.services.evidence_proof import PROOF_HEADER_NAME
-from app.services.extractor import RequirementExtractor, UnavailableExtractor
+from app.services.extractor import RequirementExtractor
+from app.services.gemini_extraction import GeminiRequirementExtractor
 from app.services.rate_limiter import NoOpRateLimiter, RateLimiter
 
 logger = logging.getLogger("briefready.backend")
 
 _SAFE_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-
+_DEFAULT_EXTRACTOR = object()
 
 def _configure_logging() -> None:
     if not logger.handlers:
@@ -106,7 +107,7 @@ class BodySizeLimitMiddleware:
 
 def create_app(
     settings: Settings | None = None,
-    extractor: RequirementExtractor | None = None,
+    extractor: RequirementExtractor | None = _DEFAULT_EXTRACTOR,
     rate_limiter: RateLimiter | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application instance."""
@@ -135,7 +136,12 @@ def create_app(
         )
 
     app.state.settings = app_settings
-    app.state.extractor = extractor if extractor is not None else UnavailableExtractor()
+    app.state.extractor = (
+        GeminiRequirementExtractor(settings=app_settings)
+        if extractor is _DEFAULT_EXTRACTOR
+        else extractor
+    )
+
     app.state.rate_limiter = rate_limiter if rate_limiter is not None else NoOpRateLimiter()
     if app_settings.app_env == "development" and isinstance(
         app.state.rate_limiter, NoOpRateLimiter

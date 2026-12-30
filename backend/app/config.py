@@ -58,7 +58,7 @@ class Settings(BaseSettings):
 
     # Reserved for future server-side Gemini integration (never sent to clients).
     gemini_api_key: str | None = Field(default=None, repr=False)
-
+    gemini_model: str = Field(default="gemini-3.5-flash-lite")
     @field_validator("app_env")
     @classmethod
     def _normalize_env(cls, value: str) -> str:
