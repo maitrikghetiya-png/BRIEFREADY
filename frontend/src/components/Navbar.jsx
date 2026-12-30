@@ -1,21 +1,29 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
-import { ShieldCheck, Menu, X, FileText, MessageSquarePlus, LayoutDashboard, Download, Sparkles } from 'lucide-react';
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'framer-motion';
+import { ShieldCheck, Menu, X, Home, Sparkles, Layers, Users, ArrowRight } from 'lucide-react';
 import { useBrief } from '../context/BriefContext';
 
 const NAV_ITEMS = [
+  { path: '/', label: 'Home', icon: Home },
   { path: '/workspace', label: 'Workspace', icon: Sparkles },
-  { path: '/analysis', label: 'Analysis', icon: LayoutDashboard },
-  { path: '/brief', label: 'Brief', icon: FileText },
-  { path: '/reply-resolve', label: 'Reply-to-Resolve', icon: MessageSquarePlus },
-  { path: '/export', label: 'Export', icon: Download },
+  { path: '/#features', label: 'Features', icon: Layers, hash: '#features' },
+  { path: '/about', label: 'About', icon: Users },
 ];
 
 export function Navbar() {
   const location = useLocation();
   const { analysis } = useBrief();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const { scrollY } = useScroll();
+
+  useMotionValueEvent(scrollY, 'change', (latest) => {
+    const next = latest > 24;
+    if (next !== scrolled) {
+      setScrolled(next);
+    }
+  });
 
   return (
     <header
@@ -25,23 +33,13 @@ export function Navbar() {
         top: 0,
         zIndex: 50,
         height: 'var(--navbar-height)',
+        backgroundColor: scrolled ? 'rgba(9, 10, 18, 0.78)' : 'transparent',
+        backdropFilter: scrolled ? 'blur(16px)' : 'none',
+        WebkitBackdropFilter: scrolled ? 'blur(16px)' : 'none',
+        borderBottom: scrolled ? '1px solid var(--border-color)' : '1px solid transparent',
+        transition: 'background-color 240ms ease, backdrop-filter 240ms ease, border-color 240ms ease',
       }}
     >
-      {/* Frosted Progressive Backdrop */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: '0 0 -24px 0',
-          pointerEvents: 'none',
-          background: 'linear-gradient(to bottom, rgba(9, 10, 18, 0.88) 0%, rgba(9, 10, 18, 0.45) 60%, transparent 100%)',
-          backdropFilter: 'blur(14px)',
-          WebkitBackdropFilter: 'blur(14px)',
-          maskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)',
-          WebkitMaskImage: 'linear-gradient(to bottom, black 50%, transparent 100%)',
-          zIndex: -1,
-        }}
-      />
 
       <div
         className="container"
@@ -91,7 +89,11 @@ export function Navbar() {
           style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
         >
           {NAV_ITEMS.map((item) => {
-            const isActive = location.pathname === item.path;
+            const isActive = item.hash
+              ? location.pathname === '/' && location.hash === item.hash
+              : item.path === '/'
+                ? location.pathname === '/' && !location.hash
+                : location.pathname === item.path;
             const Icon = item.icon;
 
             return (
@@ -103,10 +105,10 @@ export function Navbar() {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '6px',
-                  padding: '7px 12px',
+                  padding: '7px 13px',
                   borderRadius: 'var(--radius-sm)',
                   fontFamily: 'var(--font-heading)',
-                  fontSize: '0.86rem',
+                  fontSize: '0.88rem',
                   fontWeight: 500,
                   color: isActive ? 'var(--text-main)' : 'var(--text-secondary)',
                   transition: 'color var(--transition-fast)',
@@ -129,25 +131,43 @@ export function Navbar() {
                 )}
                 <Icon size={14} aria-hidden="true" />
                 <span>{item.label}</span>
-                {analysis && item.path === '/analysis' && (
-                  <span
-                    title="Analysis active"
-                    style={{
-                      width: '6px',
-                      height: '6px',
-                      borderRadius: '50%',
-                      background: 'var(--status-confirmed)',
-                    }}
-                  />
-                )}
               </Link>
             );
           })}
+
+          {analysis && (
+            <Link
+              to="/analysis"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '7px 12px',
+                borderRadius: 'var(--radius-sm)',
+                fontFamily: 'var(--font-heading)',
+                fontSize: '0.85rem',
+                fontWeight: 500,
+                color: location.pathname === '/analysis' ? 'var(--text-main)' : 'var(--status-confirmed)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span
+                style={{
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '50%',
+                  background: 'var(--status-confirmed)',
+                }}
+              />
+              <span>Active Analysis</span>
+            </Link>
+          )}
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Link to="/workspace" className="btn btn-primary btn-sm desktop-only">
-            Analyze Brief
+            Get Started
+            <ArrowRight size={14} aria-hidden="true" />
           </Link>
           <button
             type="button"
@@ -180,7 +200,11 @@ export function Navbar() {
           >
             <div style={{ display: 'grid', gap: '6px' }}>
               {NAV_ITEMS.map((item) => {
-                const isActive = location.pathname === item.path;
+                const isActive = item.hash
+                  ? location.pathname === '/' && location.hash === item.hash
+                  : item.path === '/'
+                    ? location.pathname === '/' && !location.hash
+                    : location.pathname === item.path;
                 const Icon = item.icon;
                 return (
                   <Link
@@ -204,6 +228,15 @@ export function Navbar() {
                   </Link>
                 );
               })}
+              <Link
+                to="/workspace"
+                onClick={() => setMobileOpen(false)}
+                className="btn btn-primary btn-sm"
+                style={{ marginTop: '6px', justifyContent: 'center' }}
+              >
+                Get Started
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
             </div>
           </motion.nav>
         )}

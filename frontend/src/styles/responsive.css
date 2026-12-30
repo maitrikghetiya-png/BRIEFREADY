@@ -5,6 +5,10 @@
     grid-template-columns: 1fr !important;
   }
 
+  .team-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
   .sticky-panel {
     position: static !important;
     max-height: none !important;
@@ -48,7 +52,8 @@
   }
 
   .grid-3,
-  .grid-2 {
+  .grid-2,
+  .team-grid {
     grid-template-columns: 1fr !important;
   }
 

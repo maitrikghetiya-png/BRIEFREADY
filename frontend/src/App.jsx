@@ -5,7 +5,9 @@ import { BriefProvider } from './context/BriefContext';
 import { AtmosphericBackground } from './components/AtmosphericBackground';
 import { Navbar } from './components/Navbar';
 import { ScrollProgress } from './components/ScrollProgress';
+import { BackToTop } from './components/ScrollPrimitives';
 import { Landing } from './pages/Landing';
+import { About } from './pages/About';
 import { Workspace } from './pages/Workspace';
 import { Analysis } from './pages/Analysis';
 import { ProjectBrief } from './pages/ProjectBrief';
@@ -16,8 +18,19 @@ function AnimatedRoutes() {
   const location = useLocation();
 
   useEffect(() => {
+    if (location.hash) {
+      const targetId = location.hash.slice(1);
+      const timer = setTimeout(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 60);
+      return () => clearTimeout(timer);
+    }
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  }, [location.pathname]);
+    return undefined;
+  }, [location.pathname, location.hash]);
 
   return (
     <AnimatePresence mode="wait">
@@ -31,6 +44,7 @@ function AnimatedRoutes() {
       >
         <Routes location={location}>
           <Route path="/" element={<Landing />} />
+          <Route path="/about" element={<About />} />
           <Route path="/workspace" element={<Workspace />} />
           <Route path="/analysis" element={<Analysis />} />
           <Route path="/brief" element={<ProjectBrief />} />
@@ -52,6 +66,7 @@ export default function App() {
           <ScrollProgress />
           <Navbar />
           <AnimatedRoutes />
+          <BackToTop />
         </BrowserRouter>
       </BriefProvider>
     </MotionConfig>
