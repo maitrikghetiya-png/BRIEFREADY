@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-import os
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Literal, TypeVar
 
@@ -14,7 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.config import Settings, get_settings
 from app.schemas import (
+    EvidenceSource,
     RequirementItem,
+    RequirementStatus,
     UntrustedCandidateRequirement,
     UntrustedReplyCandidate,
 )
@@ -77,21 +79,25 @@ class GeminiRequirementExtractor:
         model: str | None = None,
     ) -> None:
         self.settings = settings or get_settings()
+        raw_key = self.settings.gemini_api_key
         self.api_key = (
-            self.settings.gemini_api_key or os.getenv("GEMINI_API_KEY")
+            raw_key.strip() if isinstance(raw_key, str) and raw_key.strip() else None
         )
-        self.model = (
-            model or self.settings.gemini_model
-        )
+        self.model = model or self.settings.gemini_model
         self.client = client
 
     def _get_client(self):
-        if not self.api_key and self.client is None:
+        if self.client is None and not self.api_key:
             raise ExtractorUnavailableError(
                 "Gemini API key is not configured."
             )
         if self.client is None:
-            self.client = genai.Client(api_key=self.api_key)
+            try:
+                self.client = genai.Client(api_key=self.api_key)
+            except Exception:
+                raise ExtractorUnavailableError(
+                    "Gemini client initialization failed."
+                ) from None
         return self.client
 
     def _load_prompt(self) -> str:
@@ -128,23 +134,29 @@ class GeminiRequirementExtractor:
                     temperature=0.1,
                 ),
             )
-        except Exception as exc:
+        except Exception:
             raise ExtractorUnavailableError(
                 "Gemini provider request failed."
-            ) from exc
+            ) from None
 
-        response_text = response.text
-        if not response_text:
+        try:
+            response_text = response.text
+        except Exception:
+            raise ExtractorError(
+                "Gemini response text could not be read."
+            ) from None
+
+        if not isinstance(response_text, str) or not response_text.strip():
             raise ExtractorError(
                 "Gemini returned an empty response."
             )
 
         try:
             return response_schema.model_validate_json(response_text)
-        except (ValidationError, ValueError, TypeError) as exc:
+        except (ValidationError, ValueError, TypeError):
             raise ExtractorError(
                 "Gemini returned malformed structured JSON."
-            ) from exc
+            ) from None
 
     async def extract_requirements(
         self,
@@ -162,14 +174,18 @@ class GeminiRequirementExtractor:
 
         candidates = []
         for item in result.requirements:
+            raw_candidate = item.model_dump()
+            # Treat Gemini source attribution as untrusted; analyze candidates
+            # always originate from the original client message.
+            raw_candidate["source"] = EvidenceSource.ORIGINAL_MESSAGE
             try:
                 candidate = UntrustedCandidateRequirement.model_validate(
-                    item.model_dump()
+                    raw_candidate
                 )
-            except ValidationError as exc:
+            except ValidationError:
                 raise ExtractorError(
                     "Gemini returned an invalid requirement candidate."
-                ) from exc
+                ) from None
 
             candidates.append(candidate)
 
@@ -180,9 +196,20 @@ class GeminiRequirementExtractor:
         *,
         original_message: str,
         reply_message: str,
-        requirements: list[RequirementItem],
+        requirements: Sequence[RequirementItem],
     ) -> list[UntrustedReplyCandidate]:
         """Extract untrusted updates from a client's follow-up reply."""
+        # Exclude user-added requirements before contacting Gemini so private
+        # user notes are never sent to the model or returned as client updates.
+        client_requirements = [
+            requirement
+            for requirement in requirements
+            if requirement.source != EvidenceSource.USER_ADDED
+            and requirement.status != RequirementStatus.ADDED_BY_YOU
+        ]
+        if not client_requirements:
+            return []
+
         existing_requirements = [
             {
                 "id": requirement.id,
@@ -190,7 +217,7 @@ class GeminiRequirementExtractor:
                 "quote": requirement.quote,
                 "status": requirement.status.value,
             }
-            for requirement in requirements
+            for requirement in client_requirements
         ]
 
         result = await self._generate(
@@ -206,7 +233,7 @@ class GeminiRequirementExtractor:
 
         requirement_map = {
             requirement.id: requirement
-            for requirement in requirements
+            for requirement in client_requirements
         }
 
         candidates = []
@@ -215,14 +242,14 @@ class GeminiRequirementExtractor:
                 candidate = UntrustedReplyCandidate.model_validate(
                     item.model_dump()
                 )
-            except ValidationError as exc:
+            except ValidationError:
                 raise ExtractorError(
                     "Gemini returned an invalid reply candidate."
-                ) from exc
+                ) from None
 
             existing = requirement_map.get(candidate.requirement_id)
 
-            # Never allow Gemini to invent requirement identities.
+            # Never allow Gemini to invent requirement identities or target USER_ADDED items.
             if existing is None:
                 continue
 

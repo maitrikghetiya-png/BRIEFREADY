@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
 import re
 import time
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -20,7 +22,7 @@ from app.schemas import HealthResponse
 from app.services.evidence_proof import PROOF_HEADER_NAME
 from app.services.extractor import RequirementExtractor
 from app.services.gemini_extraction import GeminiRequirementExtractor
-from app.services.rate_limiter import NoOpRateLimiter, RateLimiter
+from app.services.rate_limiter import NoOpRateLimiter, RateLimiter, RedisRateLimiter
 
 logger = logging.getLogger("briefready.backend")
 
@@ -115,6 +117,44 @@ def create_app(
     app_settings = settings or get_settings()
 
     disable_docs = app_settings.is_production
+
+    if isinstance(rate_limiter, NoOpRateLimiter) and app_settings.is_production:
+        raise ValueError(
+            "A real RateLimiter must be injected in production environments "
+            "(NoOpRateLimiter is for development and test only)."
+        )
+
+    resolved_rate_limiter: RateLimiter
+    if rate_limiter is not None:
+        resolved_rate_limiter = rate_limiter
+    elif app_settings.is_production:
+        if not app_settings.redis_url:
+            raise ValueError(
+                "A real RateLimiter or valid REDIS_URL must be configured in production "
+                "environments (NoOpRateLimiter is for development and test only)."
+            )
+        resolved_rate_limiter = RedisRateLimiter.from_settings(app_settings)
+    else:
+        resolved_rate_limiter = NoOpRateLimiter()
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI):
+        try:
+            yield
+        finally:
+            limiter = getattr(application.state, "rate_limiter", None)
+            close_fn = getattr(limiter, "close", None)
+            if callable(close_fn):
+                try:
+                    result = close_fn()
+                    if inspect.isawaitable(result):
+                        await result
+                except Exception as exc:
+                    logger.warning(
+                        "rate_limiter_shutdown_error error_type=%s",
+                        type(exc).__name__,
+                    )
+
     app = FastAPI(
         title=app_settings.app_name,
         version=app_settings.app_version,
@@ -125,15 +165,8 @@ def create_app(
         docs_url=None if disable_docs else "/docs",
         redoc_url=None if disable_docs else "/redoc",
         openapi_url=None if disable_docs else "/openapi.json",
+        lifespan=lifespan,
     )
-
-    if app_settings.is_production and (
-        rate_limiter is None or isinstance(rate_limiter, NoOpRateLimiter)
-    ):
-        raise ValueError(
-            "A real RateLimiter must be injected in production environments "
-            "(NoOpRateLimiter is for development and test only)."
-        )
 
     app.state.settings = app_settings
     app.state.extractor = (
@@ -142,7 +175,7 @@ def create_app(
         else extractor
     )
 
-    app.state.rate_limiter = rate_limiter if rate_limiter is not None else NoOpRateLimiter()
+    app.state.rate_limiter = resolved_rate_limiter
     if app_settings.app_env == "development" and isinstance(
         app.state.rate_limiter, NoOpRateLimiter
     ):
@@ -165,7 +198,7 @@ def create_app(
             allow_credentials=True,
             allow_methods=["GET", "POST", "OPTIONS"],
             allow_headers=["Content-Type", "Authorization", "X-Request-ID", PROOF_HEADER_NAME],
-            expose_headers=["X-Request-ID", PROOF_HEADER_NAME],
+            expose_headers=["X-Request-ID", PROOF_HEADER_NAME, "Retry-After"],
         )
 
     @app.middleware("http")
@@ -214,9 +247,13 @@ def create_app(
         request: Request,
         exc: StarletteHTTPException,
     ) -> JSONResponse:
-        """Return safe HTTP error JSON."""
+        """Return safe HTTP error JSON while preserving safe response headers (e.g. Retry-After)."""
         detail = exc.detail if isinstance(exc.detail, str) else "Request could not be completed."
-        return JSONResponse(status_code=exc.status_code, content={"detail": detail})
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": detail},
+            headers=exc.headers,
+        )
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(

@@ -24,7 +24,7 @@ Python 3.11+ FastAPI foundation and deterministic **Proof Lock** verification en
 When `APP_ENV` is `production` or `prod`, startup fails fast unless **both** of the following are configured:
 
 1. **`PROOF_SIGNING_SECRET`**: Explicitly set, non-blank, and at least 32 characters long (shared across all workers/instances so tokens verify consistently).
-2. **Real `RateLimiter`**: `create_app(rate_limiter=...)` must receive a concrete implementation of the `RateLimiter` protocol (for example, a Redis-backed sliding window limiter). `NoOpRateLimiter` is strictly for `development` and `test` and is rejected at startup in production.
+2. **Real `RateLimiter`**: Provide `REDIS_URL` so startup creates `RedisRateLimiter.from_settings(settings)`, or inject a concrete implementation of the `RateLimiter` protocol via `create_app(rate_limiter=...)`. `NoOpRateLimiter` is strictly for `development` and `test` and is rejected at startup in production.
 
 API docs (`/docs`, `/redoc`, `/openapi.json`) are disabled automatically in production.
 
@@ -67,12 +67,14 @@ class RequirementExtractor(Protocol):
 ```python
 from app.config import get_settings
 from app.main import create_app
+from app.services.gemini_extraction import GeminiRequirementExtractor
+from app.services.rate_limiter import RedisRateLimiter
 
 settings = get_settings()
 app = create_app(
     settings=settings,
-    extractor=GeminiRequirementExtractor(api_key=settings.gemini_api_key),
-    rate_limiter=my_production_rate_limiter,  # Required when APP_ENV=production/prod
+    extractor=GeminiRequirementExtractor(settings=settings),
+    rate_limiter=RedisRateLimiter.from_settings(settings),  # Auto-created in prod when REDIS_URL is set
 )
 ```
 

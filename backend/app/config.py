@@ -56,9 +56,19 @@ class Settings(BaseSettings):
     max_reply_chars: int = Field(default=12000, ge=100)
     max_requirements: int = Field(default=100, ge=1, le=500)
 
-    # Reserved for future server-side Gemini integration (never sent to clients).
+    # Reserved for server-side Gemini integration (never sent to clients).
     gemini_api_key: str | None = Field(default=None, repr=False)
     gemini_model: str = Field(default="gemini-3.5-flash-lite")
+
+    # Shared Redis-backed rate limiting configuration (required in production
+    # unless a custom RateLimiter instance is injected into create_app).
+    redis_url: str | None = Field(default=None, repr=False)
+    rate_limit_key_prefix: str = Field(default="briefready:rl")
+    rate_limit_window_seconds: int = Field(default=60, ge=1, le=86400)
+    rate_limit_analyze_max_requests: int = Field(default=10, ge=1, le=10000)
+    rate_limit_reply_resolve_max_requests: int = Field(default=20, ge=1, le=10000)
+    rate_limit_redis_timeout_seconds: float = Field(default=2.0, ge=0.1, le=30.0)
+
     @field_validator("app_env")
     @classmethod
     def _normalize_env(cls, value: str) -> str:
@@ -91,6 +101,37 @@ class Settings(BaseSettings):
                     "TRUSTED_PROXY_IPS must not include overly broad /0 networks."
                 )
         return value
+
+    @field_validator("redis_url", mode="before")
+    @classmethod
+    def _validate_redis_url(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("REDIS_URL must be a string.")
+        stripped = value.strip()
+        if not stripped:
+            return None
+        parsed = urlparse(stripped)
+        if parsed.scheme not in {"redis", "rediss", "unix"}:
+            raise ValueError(
+                "REDIS_URL must use a redis://, rediss://, or unix:// scheme."
+            )
+        if parsed.scheme in {"redis", "rediss"} and not parsed.hostname:
+            raise ValueError("REDIS_URL must include a valid hostname.")
+        if parsed.scheme == "unix" and not parsed.path:
+            raise ValueError("REDIS_URL with unix:// must include a socket path.")
+        return stripped
+
+    @field_validator("rate_limit_key_prefix")
+    @classmethod
+    def _validate_rate_limit_key_prefix(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped or any(ch.isspace() for ch in stripped):
+            raise ValueError(
+                "RATE_LIMIT_KEY_PREFIX must be non-empty and contain no whitespace."
+            )
+        return stripped
 
     @model_validator(mode="after")
     def _enforce_signing_secret_policy(self) -> Settings:
