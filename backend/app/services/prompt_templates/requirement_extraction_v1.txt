@@ -72,3 +72,12 @@ Return only structured JSON matching the exact schema provided by the integratio
 If information is unavailable, use the schema's permitted empty or null values.
 
 Never add fields that the schema does not support.
+
+
+For every extracted requirement, the source field MUST be one of:
+
+- original_message: when extracted from the client's original message.
+- reply_message: when extracted from the client's follow-up reply.
+- added_by_you: when manually added by the user.
+
+Never use client_message, original, reply, or any other value.
