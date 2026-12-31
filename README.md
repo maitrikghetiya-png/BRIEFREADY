@@ -342,4 +342,4 @@ BriefReady combines AI-powered extraction with independent evidence verification
 ---
 
 <p align="center">
-  <strong>Built with 💜 by
+  <strong>Built by Team Power Rangers
